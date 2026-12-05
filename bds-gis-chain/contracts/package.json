@@ -5,6 +5,8 @@
   "scripts": {
     "node": "hardhat node",
     "compile": "hardhat compile",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "grant-writer:local": "hardhat run scripts/grant-writer.js --network localhost",
     "test": "hardhat test"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../db');
 const { hashPassword, requireRole } = require('../auth');
+const { recordAudit } = require('../audit');
 
 const router = express.Router();
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,50}$/;
@@ -69,6 +70,7 @@ router.post('/', requireRole('Admin'), asyncRoute(async (req, res) => {
     const { rows } = await pool.query(`INSERT INTO users(username,email,password_hash,role,wallet_address)
       VALUES($1,$2,$3,$4,$5) RETURNING ${USER_FIELDS}`,
     [fields.username, fields.email, passwordHash, fields.role || 'User', fields.walletAddress]);
+    await recordAudit(req, { action: 'create', entityType: 'user', entityId: rows[0].id, summary: `Tạo tài khoản ${rows[0].username}`, metadata: { role: rows[0].role } });
     res.status(201).json({ ok: true, data: rows[0] });
   } catch (error) {
     if (error.code === '23505') return errorResponse(res, 409, 'USER_EXISTS', 'Username hoặc email đã được sử dụng');
@@ -101,6 +103,7 @@ router.patch('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
       WHERE id=$1 RETURNING ${USER_FIELDS}`,
     [id,fields.username,fields.hasEmail,fields.email,fields.role,fields.hasWallet,fields.walletAddress,fields.isActive ?? null]);
     await client.query('COMMIT');
+    await recordAudit(req, { action: 'update', entityType: 'user', entityId: id, summary: `Cập nhật tài khoản ${rows[0].username}`, metadata: { role: rows[0].role, isActive: rows[0].is_active } });
     res.json({ ok: true, data: rows[0] });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -120,8 +123,10 @@ router.delete('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
     const { rows } = await client.query(`SELECT ${USER_FIELDS} FROM users WHERE id=$1 FOR UPDATE`, [id]);
     if (!rows[0]) { await client.query('ROLLBACK'); return errorResponse(res, 404, 'NOT_FOUND', 'Không tìm thấy người dùng'); }
     if (rows[0].role === 'Admin' && rows[0].is_active) await ensureNotLastAdmin(client, id);
+    const deletedUsername = rows[0].username;
     await client.query('DELETE FROM users WHERE id=$1', [id]);
     await client.query('COMMIT');
+    await recordAudit(req, { action: 'delete', entityType: 'user', entityId: id, summary: `Xóa tài khoản ${deletedUsername}` });
     res.json({ ok: true, data: { id, deleted: true } });
   } catch (error) {
     await client.query('ROLLBACK');

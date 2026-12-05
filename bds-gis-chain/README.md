@@ -2,6 +2,18 @@
 
 Backend hiện dùng Express, PostgreSQL/PostGIS (`pg`) và JWT bearer token. Mật khẩu được băm bằng Node.js `crypto.scrypt`; role được lưu trong bảng `users` với hai giá trị `Admin`/`User`.
 
+## Chạy giao diện
+
+Trong lúc phát triển, chạy frontend bằng Vite ở cổng `5173` và backend ở cổng `4000`. Mở giao diện tại `http://localhost:5173`; các đường dẫn như `/api-docs`, `/gis` và `/properties/:code` là route của frontend, không phải endpoint API.
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Để dùng cùng một cổng backend, build frontend trước bằng `npm run build` trong `frontend/`, rồi chạy backend. Express phục vụ `frontend/dist` và chuyển các đường dẫn giao diện về SPA. Nếu mở trực tiếp `http://localhost:4000/api-docs` trước khi build frontend, route giao diện chưa có để phục vụ.
+
 ## Khởi chạy backend
 
 ```powershell
@@ -91,3 +103,17 @@ API CRUD hồ sơ, GIS và quản trị tài khoản được khai báo trong `b
 Chi tiết endpoint, tham số lọc, định dạng GeoJSON và ví dụ request xem tại [API.md](API.md).
 
 Lỗi API dùng dạng `{ "ok": false, "error": { "code": "...", "message": "..." } }`. Lỗi database trả thông báo chung và không lộ query/credential.
+
+## Lớp dữ liệu GIS tham chiếu
+
+Admin có thể mở **Lớp dữ liệu GIS** để nhập GeoJSON cho vùng nước, khu vực hạn chế, đường và khu vực nghiên cứu. Mỗi lớp yêu cầu khai báo nguồn và có thể được gắn nhãn mô phỏng. Các lớp được lưu trong PostGIS và bật/tắt trên bản đồ. Khi tạo/sửa lô, hệ thống kiểm tra geometry, chồng lấn và giao cắt với các lớp đã nạp. Nếu chưa nạp lớp sông/nước, kết quả ghi rõ chưa thể kiểm tra; ảnh nền bản đồ không được xem là dữ liệu địa chính.
+
+Áp dụng `db/01_schema.sql` sau khi cập nhật. Với database đã có dữ liệu, script dùng `CREATE TABLE IF NOT EXISTS` để bổ sung bảng lớp tham chiếu và giữ nguyên các bảng hiện tại.
+
+## Blockchain local
+
+Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Cài dependencies ở `contracts/`, mở node `npm run node`, rồi deploy ở cửa sổ khác bằng `npm run deploy:local`. Deployment lưu địa chỉ vào `contracts/deployed-address.json`. Backend cần các biến `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` và `BLOCKCHAIN_PRIVATE_KEY` trong `backend/.env`. Địa chỉ tương ứng với private key backend phải được cấp `writer` trong contract; lệnh local dùng `WRITER_ADDRESS=0x... npm run grant-writer:local` trong PowerShell có thể dùng `$env:WRITER_ADDRESS='0x...'; npm run grant-writer:local`.
+
+Không có private key mặc định trong backend. Contract chỉ lưu hash SHA-256, không lưu hồ sơ hoặc dữ liệu cá nhân. Xác minh chỉ phát hiện khác biệt so với hash đã ghi; không xác nhận quyền sở hữu hoặc tính pháp lý.
+
+Chạy `npm test` từ `backend/` để kiểm tra tính ổn định của hash; chạy `npm test` từ `contracts/` để kiểm tra quyền ghi và phiên bản contract. Các kiểm tra database/PostGIS cần database thật đang chạy.

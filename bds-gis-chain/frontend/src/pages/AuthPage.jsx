@@ -125,7 +125,7 @@ export default function AuthPage({ initialMode = 'login' }) {
 
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10 text-slate-100 sm:px-6">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(110,128,255,0.14),transparent_52%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(24,107,78,0.12),transparent_52%)]" />
       <div className="relative w-full max-w-5xl">
         <header className="mb-8 flex items-center justify-between">
           <a href="/" className="flex items-center gap-3 text-sm font-medium text-slate-300 transition hover:text-white">
@@ -138,7 +138,7 @@ export default function AuthPage({ initialMode = 'login' }) {
         <PageGuide title="Đăng nhập trong vài bước" steps={mode === 'login' ? ['Nhập tên đăng nhập hoặc email đã đăng ký.', 'Nhập mật khẩu và chọn Đăng nhập.', 'Sau khi đăng nhập, trang Tổng quan sẽ mở tự động.'] : ['Chọn Tạo tài khoản.', 'Nhập tên đăng nhập, mật khẩu tối thiểu 12 ký tự và email nếu muốn.', 'Đăng ký xong, đăng nhập bằng tên đăng nhập hoặc email.']} note="Tài khoản mới bắt đầu với quyền người dùng thông thường. Quản trị viên sẽ cấp thêm quyền khi cần." />
 
         <div className="mt-5 grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/[0.06] md:grid-cols-[0.9fr_1.1fr]">
-          <section className="hidden flex-col justify-between border-r border-slate-200 bg-gradient-to-b from-indigo-50 to-white p-9 md:flex lg:p-12">
+          <section className="hidden flex-col justify-between border-r border-slate-200 bg-gradient-to-b from-emerald-50 to-white p-9 md:flex lg:p-12">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" /> GIS-CHAIN · Không gian làm việc

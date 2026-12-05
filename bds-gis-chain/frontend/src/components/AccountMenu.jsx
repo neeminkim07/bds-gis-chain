@@ -51,7 +51,7 @@ export default function AccountMenu() {
       </button>
       {notificationsOpen && <div className="absolute right-0 z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
         <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-semibold text-slate-900">Thông báo</h2></div>
-        <p className="px-4 py-5 text-xs leading-5 text-slate-600">Trung tâm thông báo đang được hoàn thiện. Khi tính năng được bật, cập nhật sẽ xuất hiện tại đây.</p>
+        <p className="px-4 py-5 text-xs leading-5 text-slate-600">Trung tâm thông báo chưa được kết nối với dữ liệu hệ thống.</p>
         <a href="/notifications" className="block border-t border-slate-100 px-4 py-3 text-center text-xs font-medium text-indigo-700 transition hover:bg-slate-50">Xem tất cả thông báo</a>
       </div>}
     </div>
