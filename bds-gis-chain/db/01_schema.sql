@@ -77,4 +77,40 @@ CREATE TABLE IF NOT EXISTS property_versions (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (property_id, version)
 );
+ALTER TABLE property_versions ADD COLUMN IF NOT EXISTS chain_version INTEGER CHECK (chain_version IS NULL OR chain_version >= 1);
 CREATE INDEX IF NOT EXISTS idx_versions_property ON property_versions (property_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_versions_chain ON property_versions (property_id, chain_version) WHERE chain_version IS NOT NULL;
+
+-- Optional reference layers used to validate parcel geometry. These are
+-- explicitly imported datasets, not geometry inferred from the basemap tiles.
+CREATE TABLE IF NOT EXISTS reference_layers (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(120) NOT NULL,
+    layer_type  VARCHAR(24) NOT NULL CHECK (layer_type IN ('water', 'restricted', 'study_area', 'road')),
+    source      VARCHAR(255) NOT NULL,
+    is_synthetic BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS reference_features (
+    id          BIGSERIAL PRIMARY KEY,
+    layer_id    INTEGER NOT NULL REFERENCES reference_layers(id) ON DELETE CASCADE,
+    geom        geometry(Geometry, 4326) NOT NULL,
+    properties  JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_reference_features_geom ON reference_features USING GIST (geom);
+CREATE INDEX IF NOT EXISTS idx_reference_features_layer ON reference_features (layer_id);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id          BIGSERIAL PRIMARY KEY,
+    actor_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action      VARCHAR(32) NOT NULL,
+    entity_type VARCHAR(32) NOT NULL,
+    entity_id   VARCHAR(80),
+    summary     VARCHAR(255) NOT NULL,
+    metadata    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs (entity_type, entity_id);

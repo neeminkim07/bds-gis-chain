@@ -157,6 +157,7 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [areaBusy, setAreaBusy] = useState(false);
   const [areaNotice, setAreaNotice] = useState('');
+  const [boundaryChecks, setBoundaryChecks] = useState([]);
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
 
   async function calculateArea() {
@@ -200,6 +201,14 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
     setSaving(true);
     setFormError('');
     try {
+      const validation = await propertyApi('/api/gis/validate-boundary', {
+        method: 'POST',
+        body: JSON.stringify({ geometry, ...(mode === 'edit' ? { property_id: property.id } : {}) }),
+      });
+      const checks = validation.data?.checks || [];
+      setBoundaryChecks(checks);
+      const failures = checks.filter((check) => check.status === 'fail');
+      if (failures.length) throw new Error(failures.map((check) => check.message).join(' '));
       if (mode === 'edit') await onUpdate(property.code, nextProperty);
       else await onCreate(nextProperty);
       setSaved(true);
@@ -216,7 +225,7 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
       <section role="dialog" aria-modal="true" aria-labelledby="property-dialog-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-[#11141c] p-5 shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.16em] text-indigo-200">{mode === 'detail' ? 'Thông tin hồ sơ' : 'Database PostgreSQL'}</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-indigo-200">{mode === 'detail' ? 'Thông tin hồ sơ' : 'Kiểm tra dữ liệu không gian'}</p>
             <h2 id="property-dialog-title" className="mt-2 text-xl font-medium text-white">{mode === 'detail' ? property.code : mode === 'edit' ? `Sửa hồ sơ ${property.code}` : 'Thêm hồ sơ bất động sản'}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Đóng"><Icon name="close" /></button>
@@ -253,6 +262,7 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
             <label className="text-xs text-slate-400">Tình trạng giấy tờ<select name="document_status" value={form.document_status || 'Chưa cung cấp'} onChange={update} className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none"><option>Chưa cung cấp</option><option>Đã tiếp nhận</option><option>Cần bổ sung</option></select></label>
             <label className="text-xs text-slate-400 sm:col-span-2">Mô tả<textarea name="description" value={form.description || ''} onChange={update} rows="3" maxLength="1000" placeholder="Thông tin mô tả thêm về hồ sơ…" className="mt-2 w-full resize-y rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
             <BoundaryEditor key={`${mode}-${property?.code ?? 'new'}`} geometry={geometry} onChange={(nextGeometry) => { setGeometry(nextGeometry); setForm((current) => ({ ...current, area: '' })); setFormError(''); setAreaNotice(mode === 'edit' ? 'Ranh giới đã đổi; hãy tính lại diện tích trước khi lưu.' : 'Ranh giới đã đổi; có thể để backend tự tính diện tích khi tạo hồ sơ.'); }} />
+            {boundaryChecks.length > 0 && <div className="grid gap-2 sm:col-span-2" aria-live="polite"><p className="text-xs font-semibold text-slate-700">Kết quả kiểm tra ranh giới</p>{boundaryChecks.map((check) => <div key={check.id} className={`rounded-lg border px-3 py-2 text-xs ${check.status === 'fail' ? 'border-rose-200 bg-rose-50 text-rose-800' : check.status === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-800' : check.status === 'unknown' ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}><strong>{check.status === 'fail' ? 'Không đạt' : check.status === 'warning' ? 'Cần xem lại' : check.status === 'unknown' ? 'Chưa kiểm tra' : 'Đạt'} · </strong>{check.message}</div>)}</div>}
             {formError && <p role="alert" className="text-xs text-rose-300 sm:col-span-2">{formError}</p>}
             <div className="flex items-center justify-between gap-4 pt-2 sm:col-span-2"><p className="text-xs leading-5 text-slate-500">Lưu trực tiếp vào PostgreSQL/PostGIS.</p><button type="submit" disabled={saving} className="shrink-0 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200 disabled:opacity-50">{saving ? 'Đang lưu…' : saved ? (mode === 'edit' ? 'Đã cập nhật' : 'Đã thêm') : (mode === 'edit' ? 'Lưu thay đổi' : 'Thêm hồ sơ')}</button></div>
           </form>
@@ -268,7 +278,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   const [pageError, setPageError] = useState('');
   const [operationError, setOperationError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
   const [types, setTypes] = useState([]);
   const [minArea, setMinArea] = useState('');
   const [maxArea, setMaxArea] = useState('');
@@ -279,6 +289,12 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   const requestedProperty = detailCode ? properties.find((property) => property.code === detailCode) : undefined;
   const [dialogProperty, setDialogProperty] = useState(() => requestedProperty);
   const [dialogMode, setDialogMode] = useState(() => detailCode ? 'detail' : undefined);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFeatures, setImportFeatures] = useState([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+  const [importing, setImporting] = useState(false);
   const currentUser = getCachedUser();
   const canManage = currentUser?.role === 'Admin';
   const pageSize = 10;
@@ -376,6 +392,33 @@ export default function PropertyManagementPage({ detailCode = '' }) {
     }
   }
 
+  async function readPropertyFile(event) {
+    const file = event.target.files?.[0];
+    setImportFeatures([]); setImportError(''); setImportFileName(file?.name || '');
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { setImportError('Tệp vượt quá 10 MB.'); return; }
+    try {
+      const collection = JSON.parse(await file.text());
+      if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features) || !collection.features.length) throw new Error('Tệp phải là GeoJSON FeatureCollection có dữ liệu.');
+      if (collection.features.length > 500) throw new Error('Mỗi lần nhập tối đa 500 hồ sơ.');
+      if (collection.features.some((feature) => !feature?.properties || !feature.geometry)) throw new Error('Mỗi feature cần có properties và geometry.');
+      setImportFeatures(collection.features);
+    } catch (error) { setImportError(error.message || 'Không đọc được GeoJSON.'); }
+  }
+
+  async function submitPropertyImport(event) {
+    event.preventDefault();
+    if (!canManage || !importFeatures.length) return;
+    setImporting(true); setImportError(''); setImportNotice('');
+    try {
+      const propertiesToImport = importFeatures.map((feature) => ({ ...feature.properties, boundary: feature.geometry }));
+      const result = await propertyApi('/api/properties/bulk', { method: 'POST', body: JSON.stringify({ properties: propertiesToImport }) });
+      setImportNotice(`Đã nhập ${result.data?.upserted ?? propertiesToImport.length} hồ sơ. Mã trùng được cập nhật trong một giao dịch.`);
+      setImportOpen(false); setImportFeatures([]); setImportFileName(''); setReloadKey((key) => key + 1);
+    } catch (error) { setImportError(error.message || 'Không nhập được GeoJSON.'); }
+    finally { setImporting(false); }
+  }
+
   function closeDialog() {
     setDialogProperty(undefined);
     setDialogMode(undefined);
@@ -417,12 +460,13 @@ export default function PropertyManagementPage({ detailCode = '' }) {
             <h1 className="mt-3 text-3xl font-medium tracking-tight text-white sm:text-4xl">Hồ sơ bất động sản</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Tìm kiếm, lọc và xem chi tiết hồ sơ. Quản trị viên có thể thêm, cập nhật hoặc gỡ hồ sơ.</p>
           </div>
-          <div className="flex flex-wrap gap-2">{canManage && <button type="button" onClick={() => { setDialogProperty(null); setDialogMode('create'); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-indigo-200"><Icon name="plus" />Thêm hồ sơ</button>}</div>
+          <div className="flex flex-wrap gap-2">{canManage && <><button type="button" onClick={() => { setImportOpen(true); setImportError(''); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">Nhập GeoJSON</button><button type="button" onClick={() => { setDialogProperty(null); setDialogMode('create'); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-indigo-200"><Icon name="plus" />Thêm hồ sơ</button></>}</div>
         </section>
 
         <PageGuide steps={['Tìm theo mã, địa chỉ hoặc loại hình để thu hẹp danh sách.', 'Mở hồ sơ để xem thông tin và vị trí trên bản đồ.', 'Quản trị viên có thể tạo, chỉnh sửa hoặc xóa hồ sơ; thay đổi sẽ lưu ngay.']} note="Mọi tài khoản đều có thể tra cứu. Chỉ quản trị viên mới được thay đổi dữ liệu hồ sơ." />
 
         {(pageError || operationError) && <p role="status" className="mt-4 rounded-lg border border-amber-200/15 bg-amber-200/[0.04] px-4 py-3 text-xs leading-5 text-amber-100/80">{pageError || operationError}</p>}
+        {importNotice && <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{importNotice}</p>}
 
         <section aria-label="Tổng quan hồ sơ" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Metric label="Tổng hồ sơ" value={money.format(properties.length)} hint="Hồ sơ hiện có" icon="home" />
@@ -459,6 +503,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
       </div>
 
       {dialogMode && (dialogMode === 'create' || dialogProperty) && <PropertyModal key={`${dialogMode}-${dialogProperty?.code ?? 'new'}`} mode={dialogMode} property={dialogProperty} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => setDialogMode('edit')} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} />}
+      {importOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" onMouseDown={(event) => event.target === event.currentTarget && setImportOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="import-title" className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><h2 id="import-title" className="text-lg font-semibold text-slate-950">Nhập hồ sơ từ GeoJSON</h2><p className="mt-1 text-xs leading-5 text-slate-500">Dữ liệu được kiểm tra toàn bộ và ghi trong một giao dịch. Tệp tối đa 10 MB, tối đa 500 hồ sơ.</p></div><button type="button" onClick={() => setImportOpen(false)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">Đóng</button></div><form onSubmit={submitPropertyImport}><label className="mt-5 block text-xs font-semibold text-slate-600">FeatureCollection<input type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={readPropertyFile} className="mt-2 w-full border border-slate-200 px-3 py-2.5 text-sm" /></label>{importFileName && !importError && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-700"><strong>{importFileName}</strong><br />{importFeatures.length} hồ sơ chờ nhập. Nếu mã đã tồn tại, hồ sơ tương ứng sẽ được cập nhật.</div>}{importError && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-800">{importError}</p>}<p className="mt-3 text-[11px] leading-5 text-slate-500">Mỗi feature cần `properties.code`, `address`, `type` và `geometry` Polygon/MultiPolygon WGS84. Có thể để trống diện tích nếu có ranh giới.</p><button type="submit" disabled={!importFeatures.length || importing} className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{importing ? 'Đang kiểm tra và nhập…' : `Nhập ${importFeatures.length || ''} hồ sơ`}</button></form></section></div>}
     </main>
   );
 }

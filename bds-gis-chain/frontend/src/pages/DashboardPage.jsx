@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MainNavigation from '../components/MainNavigation.jsx';
 import PageGuide from '../components/PageGuide.jsx';
-import { getAuthToken } from '../lib/authSession.js';
+import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const labels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
 const colors = { house: '#fb7185', apartment: '#38bdf8', land: '#4ade80', commercial: '#fbbf24' };
@@ -79,6 +79,8 @@ function MiniMap({ features }) {
 export default function DashboardPage() {
   const [properties, setProperties] = useState([]);
   const [statistics, setStatistics] = useState(null);
+  const [chainStatus, setChainStatus] = useState(null);
+  const [auditItems, setAuditItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -90,11 +92,15 @@ export default function DashboardPage() {
     Promise.all([
       loadDashboardProperties(controller.signal),
       dashboardApi('/api/gis/statistics', controller.signal),
+      dashboardApi('/api/verify/status', controller.signal),
+      getCachedUser()?.role === 'Admin' ? dashboardApi('/api/audit?limit=6', controller.signal).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
     ])
-      .then(([items, statsBody]) => {
+      .then(([items, statsBody, chainBody, auditBody]) => {
         if (controller.signal.aborted) return;
         setProperties(items);
         setStatistics(statsBody.data || null);
+        setChainStatus(chainBody.data || null);
+        setAuditItems(auditBody.data || []);
       })
       .catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message || 'Không tải được dữ liệu tổng quan.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -116,8 +122,8 @@ export default function DashboardPage() {
   return <main className="min-h-screen bg-canvas text-slate-100">
     <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-7 lg:px-10">
       <MainNavigation />
-      <section className="flex flex-wrap items-end justify-between gap-4 pt-8"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Không gian làm việc</p><h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Tổng quan</h1><p className="mt-2 text-sm text-slate-400">Nắm nhanh quy mô hồ sơ và vị trí bất động sản của bạn.</p></div><span className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-amber-50 px-3 py-1.5 text-xs text-amber-800"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />Đối chiếu blockchain chưa khả dụng</span></section>
-      <PageGuide steps={['Xem nhanh số hồ sơ, diện tích và giá tham khảo.', 'Chọn một chỉ số hoặc “Mở bản đồ” để xem dữ liệu chi tiết.', 'Dùng thanh điều hướng bên trái để mở các chức năng khác.']} note="Số liệu trên trang lấy từ hồ sơ đã lưu. Đối chiếu blockchain sẽ được bật sau khi kết nối." />
+      <section className="flex flex-wrap items-end justify-between gap-4 pt-8"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Không gian làm việc</p><h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Tổng quan</h1><p className="mt-2 text-sm text-slate-400">Nắm nhanh quy mô hồ sơ, dữ liệu không gian và trạng thái ghi nhận.</p></div><span className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-amber-50 px-3 py-1.5 text-xs text-amber-800"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{chainStatus?.connected && chainStatus?.contractReady ? `Blockchain đã kết nối · chain ${chainStatus.chainId}` : chainStatus?.connected ? 'Node đã chạy · chưa có contract' : 'Blockchain chưa kết nối'}</span></section>
+      <PageGuide steps={['Xem nhanh số hồ sơ, diện tích và giá tham khảo.', 'Chọn một chỉ số hoặc “Mở bản đồ” để xem dữ liệu chi tiết.', 'Kiểm tra trạng thái node/contract trước khi đăng ký phiên bản.']} note="Hash trên blockchain dùng để phát hiện thay đổi so với phiên bản đã ghi; không xác nhận quyền sở hữu." />
 
       {error && <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-4 py-3 text-sm text-rose-100/85"><span>{error}</span><div className="flex gap-2"><a href="/login" className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/[0.05]">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)} className="rounded-lg bg-rose-200/10 px-3 py-2 text-xs text-rose-100 hover:bg-rose-200/15">Thử lại</button></div></div>}
 
@@ -135,13 +141,13 @@ export default function DashboardPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <article className="rounded-2xl border border-white/[0.08] bg-panel/70 p-5"><h2 className="text-sm font-medium text-white">Bất động sản theo loại</h2><p className="mt-1 text-xs text-slate-500">Phân bố các hồ sơ hiện có</p><div className="mt-5 space-y-4">{typeCounts.map(({ type, count }) => <div key={type}><div className="mb-1.5 flex justify-between text-xs"><span className="text-slate-300">{labels[type]}</span><span className="tabular-nums text-slate-500">{loading ? '…' : error ? '—' : count}</span></div><div className="h-2 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full transition-[width]" style={{ width: `${(count / maxCount) * 100}%`, backgroundColor: colors[type] }} /></div></div>)}</div></article>
-          <article className="rounded-2xl border border-amber-200/50 bg-amber-50 p-5"><div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">◇</span><div><h2 className="text-sm font-medium text-amber-950">Đối chiếu dữ liệu</h2><p className="mt-2 text-sm leading-6 text-amber-900">Tính năng xác thực blockchain chưa được kết nối. Hiện tại hệ thống chưa thể xác nhận hồ sơ đã được ghi nhận hoặc có thay đổi.</p><a href="/verify" className="mt-3 inline-flex text-xs font-semibold text-amber-900 hover:underline">Tìm hiểu về kiểm tra hồ sơ ↗</a></div></div></article>
+          <article className="rounded-2xl border border-amber-200/50 bg-amber-50 p-5"><div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">◇</span><div><h2 className="text-sm font-medium text-amber-950">Xác minh phiên bản</h2><p className="mt-2 text-sm leading-6 text-amber-900">{chainStatus?.connected && chainStatus?.contractReady ? 'Node và smart contract đã sẵn sàng. Admin có thể ghi hash phiên bản từ trang xác minh.' : chainStatus?.connected ? 'Node đang chạy nhưng chưa tìm thấy smart contract tại địa chỉ cấu hình.' : 'Chưa kết nối được node blockchain. Kiểm tra Hardhat node và địa chỉ RPC.'}</p><a href="/verify" className="mt-3 inline-flex text-xs font-semibold text-amber-900 hover:underline">Mở trang xác minh ↗</a></div></div></article>
         </div>
       </section>
 
       <section className="mt-5 rounded-2xl border border-white/[0.08] bg-panel/70">
-        <div className="border-b border-white/[0.07] px-5 py-4"><h2 className="text-sm font-medium text-white">Hoạt động gần đây</h2><p className="mt-1 text-xs text-slate-500">Cập nhật hồ sơ và thao tác tài khoản</p></div>
-        <div className="grid min-h-36 place-items-center p-6 text-center"><div><p className="text-sm text-slate-300">Chưa có hoạt động để hiển thị</p><p className="mt-1 text-xs text-slate-500">Nhật ký hoạt động sẽ xuất hiện khi tính năng này được bật.</p></div></div>
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4"><div><h2 className="text-sm font-medium text-white">Hoạt động gần đây</h2><p className="mt-1 text-xs text-slate-500">Các thao tác được ghi vào nhật ký hệ thống</p></div>{getCachedUser()?.role === 'Admin' && <a href="/audit" className="text-xs font-semibold text-emerald-800">Mở nhật ký →</a>}</div>
+        {auditItems.length ? <div className="divide-y divide-slate-100">{auditItems.slice(0, 6).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"><div><p className="text-xs font-medium text-slate-800">{item.summary}</p><p className="mt-1 text-[10px] text-slate-500">{item.actor || 'Tài khoản đã xóa'} · {item.entity_type}</p></div><time className="text-[10px] text-slate-500">{new Date(item.created_at).toLocaleString('vi-VN')}</time></div>)}</div> : <div className="grid min-h-28 place-items-center p-6 text-center"><p className="text-sm text-slate-500">{getCachedUser()?.role === 'Admin' ? 'Chưa có thao tác được ghi nhận.' : 'Nhật ký chi tiết chỉ hiển thị với Admin.'}</p></div>}
       </section>
 
       <p className="mt-6 text-center text-xs text-slate-600">Thông tin hồ sơ không thay thế giấy tờ pháp lý và không xác nhận quyền sở hữu.</p>

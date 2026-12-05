@@ -10,6 +10,8 @@ import VerifyPage from './pages/VerifyPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
+import ReferenceLayersPage from './pages/ReferenceLayersPage.jsx';
+import AuditPage from './pages/AuditPage.jsx';
 import { getCachedUser } from './lib/authSession.js';
 
 const destinations = [
@@ -32,9 +34,9 @@ const destinations = [
   {
     number: '03',
     title: 'Kiểm tra tính toàn vẹn',
-    description: 'Xem dấu vân tay dữ liệu của hồ sơ. Đối chiếu blockchain sẽ khả dụng sau khi được kết nối.',
+    description: 'Đối chiếu hash các phiên bản hồ sơ khi node và smart contract đã được cấu hình.',
     href: '/verify',
-    label: 'Đang hoàn thiện',
+    label: 'Blockchain',
     icon: 'chain',
   },
   {
@@ -158,5 +160,7 @@ export default function App() {
   if (path === '/verify') return <VerifyPage />;
   if (path === '/notifications') return <NotificationsPage />;
   if (path === '/users') return <UsersPage />;
+  if (path === '/layers') return <ReferenceLayersPage />;
+  if (path === '/audit') return <AuditPage />;
   return path === '/' ? <LandingPage /> : <ComingSoon path={path} />;
 }

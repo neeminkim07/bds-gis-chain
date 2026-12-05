@@ -1,6 +1,8 @@
 const express = require('express');
 const pool = require('../db');
 const { requireRole } = require('../auth');
+const { recordAudit } = require('../audit');
+const { inspectBoundary } = require('./gis');
 
 const router = express.Router();
 const TYPES = ['house', 'apartment', 'land', 'commercial'];
@@ -123,10 +125,17 @@ router.post('/bulk', requireRole('Admin'), asyncRoute(async (req, res) => {
   try {
     await client.query('BEGIN');
     for (const property of validated) {
+      if (property.boundary) {
+        const existing = await client.query('SELECT id FROM properties WHERE lower(code)=lower($1)', [property.code]);
+        const boundaryChecks = await inspectBoundary(client, property.boundary, existing.rows[0]?.id ?? null);
+        const failures = boundaryChecks.checks.filter((check) => check.status === 'fail');
+        if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
+      }
       await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() RETURNING')}`,
       [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
     }
     await client.query('COMMIT');
+    await recordAudit(req, { action: 'bulk_upsert', entityType: 'property', entityId: null, summary: `Nhập/cập nhật ${validated.length} hồ sơ`, metadata: { count: validated.length } });
     res.json({ ok: true, data: { upserted: validated.length } });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -136,19 +145,31 @@ router.post('/bulk', requireRole('Admin'), asyncRoute(async (req, res) => {
 
 router.post('/', requireRole('Admin'), asyncRoute(async (req, res) => {
   const property = readProperty(req.body);
+  if (property.boundary) {
+    const validation = await inspectBoundary(pool, property.boundary);
+    const failures = validation.checks.filter((check) => check.status === 'fail');
+    if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
+  }
   const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
   if (!rows[0]) return res.status(400).json({ ok: false, error: { code: 'INVALID_GEOMETRY', message: 'Ranh giới rỗng hoặc không tạo được polygon hợp lệ' } });
+  await recordAudit(req, { action: 'create', entityType: 'property', entityId: rows[0].id, summary: `Tạo hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
   res.status(201).json({ ok: true, data: rows[0] });
 }));
 
 router.put('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
   const property = readProperty(req.body);
+  if (property.boundary) {
+    const validation = await inspectBoundary(pool, property.boundary, id);
+    const failures = validation.checks.filter((check) => check.status === 'fail');
+    if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
+  }
   const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,
     boundary=CASE WHEN $8::jsonb IS NULL THEN boundary ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3))::geometry(MultiPolygon,4326) END,
     location=CASE WHEN $8::jsonb IS NULL THEN location ELSE ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326) END,
     updated_at=now() WHERE id=$1 RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
+  await recordAudit(req, { action: 'update', entityType: 'property', entityId: rows[0].id, summary: `Cập nhật hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
   res.json({ ok: true, data: rows[0] });
 }));
 
@@ -156,6 +177,7 @@ router.delete('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
   const { rowCount } = await pool.query('DELETE FROM properties WHERE id=$1', [id]);
   if (!rowCount) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
+  await recordAudit(req, { action: 'delete', entityType: 'property', entityId: id, summary: `Xóa hồ sơ ID ${id}` });
   res.json({ ok: true, data: { id, deleted: true } });
 }));
 

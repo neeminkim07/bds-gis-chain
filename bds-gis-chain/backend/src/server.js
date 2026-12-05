@@ -1,15 +1,19 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 const pool = require('./db');
 const authRoutes = require('./routes/auth');
 const propertyRoutes = require('./routes/properties');
 const gisRoutes = require('./routes/gis');
 const userRoutes = require('./routes/users');
+const verifyRoutes = require('./routes/verify');
+const auditRoutes = require('./routes/audit');
 const { requireAuth } = require('./auth');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 app.use('/api/auth', authRoutes);
 
@@ -35,11 +39,25 @@ app.use('/api', requireAuth);
 app.use('/api/users', userRoutes);
 app.use('/api/properties', propertyRoutes);
 app.use('/api/gis', gisRoutes);
+app.use('/api/verify', verifyRoutes);
+app.use('/api/audit', auditRoutes);
 app.use('/api', (_req, res) => res.status(404).json({
   ok: false,
   message: 'API endpoint không tồn tại',
   error: { code: 'NOT_FOUND', message: 'API endpoint không tồn tại' },
 }));
+
+// In production, serve the Vite build from Express so direct navigation to
+// client routes (for example /api-docs or /gis) returns the SPA entry point.
+const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendIndex)) {
+  app.use(express.static(frontendDist));
+  app.get('*', (req, res, next) => {
+    if (!req.accepts('html')) return next();
+    res.sendFile(frontendIndex);
+  });
+}
 
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') {
