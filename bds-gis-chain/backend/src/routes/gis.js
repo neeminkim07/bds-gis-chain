@@ -107,7 +107,7 @@ async function inspectBoundary(db, input, excludeId = null) {
     ), checks AS (
       SELECT ST_IsValid(c.geom) AS geometry_valid,ST_IsEmpty(c.geom) AS geometry_empty,
         ROUND((SELECT ST_Area(n.geom::geography)::numeric FROM normalized n),2) AS calculated_area,
-        EXISTS(SELECT 1 FROM properties p,normalized x WHERE p.id IS DISTINCT FROM $2 AND p.boundary IS NOT NULL
+        EXISTS(SELECT 1 FROM properties p,normalized x WHERE p.deleted_at IS NULL AND p.id IS DISTINCT FROM $2 AND p.boundary IS NOT NULL
         AND ST_Area(ST_Intersection(p.boundary,x.geom)::geography)>0.1) AS overlaps_property,
         EXISTS(SELECT 1 FROM reference r,normalized x WHERE r.layer_type IN ('water','restricted')
           AND ST_Dimension(r.geom)=2 AND ST_Area(ST_Intersection(r.geom,x.geom)::geography)>0.5) AS intersects_exclusion,
@@ -146,7 +146,7 @@ router.get('/radius', asyncRoute(async (req, res) => {
   const { rows } = await pool.query(`SELECT id,code,address,area,type,price,
       ST_Distance(location::geography,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography)::numeric(14,2) AS distance_m,
       ST_AsGeoJSON(location)::json AS location
-    FROM properties WHERE location IS NOT NULL
+    FROM properties WHERE deleted_at IS NULL AND location IS NOT NULL
       AND ST_DWithin(location::geography,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography,$3)
     ORDER BY distance_m`, [lon,lat,radius]);
   res.json({ ok: true, data: rows, units: { distance: 'm' } });
@@ -158,7 +158,7 @@ router.post('/intersects', asyncRoute(async (req, res) => {
       SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($1),4326)),3))::geometry(MultiPolygon,4326) AS geom
     )
     SELECT p.id,p.code,p.address,p.area,p.type,p.price,ST_AsGeoJSON(p.boundary)::json AS boundary
-    FROM properties p,g WHERE p.boundary IS NOT NULL AND ST_Intersects(p.boundary,g.geom) ORDER BY p.id`, [JSON.stringify(area)]);
+    FROM properties p,g WHERE p.deleted_at IS NULL AND p.boundary IS NOT NULL AND ST_Intersects(p.boundary,g.geom) ORDER BY p.id`, [JSON.stringify(area)]);
   res.json({ ok: true, data: rows });
 }));
 
@@ -172,8 +172,8 @@ router.post('/area', asyncRoute(async (req, res) => {
 
 router.get('/statistics', asyncRoute(async (_req, res) => {
   const [byType, summary] = await Promise.all([
-    pool.query('SELECT type,COUNT(*)::int AS count,COALESCE(SUM(area),0)::numeric(16,2) AS area_m2 FROM properties GROUP BY type ORDER BY type'),
-    pool.query('SELECT COUNT(*)::int AS total,COALESCE(AVG(price),0)::numeric(16,2) AS average_price,COALESCE(SUM(area),0)::numeric(16,2) AS total_area_m2 FROM properties'),
+    pool.query('SELECT type,COUNT(*)::int AS count,COALESCE(SUM(area),0)::numeric(16,2) AS area_m2 FROM properties WHERE deleted_at IS NULL GROUP BY type ORDER BY type'),
+    pool.query('SELECT COUNT(*)::int AS total,COALESCE(AVG(price),0)::numeric(16,2) AS average_price,COALESCE(SUM(area),0)::numeric(16,2) AS total_area_m2 FROM properties WHERE deleted_at IS NULL'),
   ]);
   res.json({ ok: true, data: { summary: summary.rows[0], by_type: byType.rows, units: { area: 'm2', price: 'VND' } } });
 }));

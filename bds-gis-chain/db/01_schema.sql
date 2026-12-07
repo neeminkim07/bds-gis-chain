@@ -39,11 +39,13 @@ CREATE TABLE IF NOT EXISTS properties (
     image_path VARCHAR(255),
     doc_path   VARCHAR(255),
     created_at TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ   NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ
 );
 
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS document_status VARCHAR(50) NOT NULL DEFAULT 'Chưa cung cấp';
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
 -- Upgrade a previously created Polygon column in place. Rows are preserved.
 DO $$
@@ -66,6 +68,7 @@ CREATE INDEX IF NOT EXISTS idx_properties_location_gist ON properties USING GIST
 CREATE INDEX IF NOT EXISTS idx_properties_boundary_gist ON properties USING GIST (boundary);
 CREATE INDEX IF NOT EXISTS idx_properties_type ON properties (type);
 CREATE INDEX IF NOT EXISTS idx_properties_area ON properties (area);
+CREATE INDEX IF NOT EXISTS idx_properties_active_updated ON properties (updated_at DESC, id) WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS property_versions (
     id          SERIAL PRIMARY KEY,

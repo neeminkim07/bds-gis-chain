@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MainNavigation from '../components/MainNavigation.jsx';
-import PageGuide from '../components/PageGuide.jsx';
 import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
@@ -268,7 +267,7 @@ function ArcGISMapPage() {
       }
     });
 
-    map.setView([21.0285, 105.8542], 6);
+    map.setView([21.0285, 105.8542], 10);
 
     return () => {
       map.remove();
@@ -446,8 +445,8 @@ function ArcGISMapPage() {
       <div className="mx-auto max-w-[1500px] px-4 pb-8 pt-5 sm:px-7 lg:px-10">
         <MainNavigation rightSlot={<span className="hidden rounded-full border border-emerald-200/40 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 sm:inline-flex">{features.length} thửa có vị trí</span>} />
 
-        <section className="mb-5 mt-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Không gian địa lý</p><h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Bản đồ bất động sản</h1><p className="mt-2 text-sm text-slate-400">Khám phá vị trí và ranh giới từng thửa; chọn một thửa để xem hồ sơ hoặc tìm quanh một khu vực.</p></div>
+        <section className="mb-4 mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div><h1 className="text-xl font-semibold tracking-tight text-white">Bản đồ bất động sản</h1><p className="mt-1 text-xs text-slate-400">Tra cứu vị trí, ranh giới và hồ sơ theo khu vực.</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={showArchipelagoRegion} className="rounded-lg border border-amber-200/20 bg-amber-200/[0.04] px-3 py-2.5 text-sm text-amber-100 transition hover:bg-amber-200/[0.1]">Hoàng Sa · Trường Sa</button>
             <button type="button" onClick={showPropertyRegion} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-300 transition hover:border-indigo-300/30 hover:text-white">Vùng hồ sơ</button>
@@ -455,9 +454,7 @@ function ArcGISMapPage() {
           </div>
         </section>
 
-        <PageGuide steps={['Tìm theo mã, địa chỉ hoặc chủ hồ sơ rồi chọn kết quả để xem vị trí.', 'Chọn “Tìm theo bán kính” và bấm bản đồ, hoặc vẽ vùng khép kín để lọc các thửa bên trong.', 'Đổi giữa bản đồ đường phố và ảnh vệ tinh; chọn “Vùng hồ sơ” để quay lại nơi có dữ liệu.']} note="Bản đồ hiển thị dữ liệu hồ sơ đã lưu. Nếu chưa thấy thửa, hãy thử tải lại hoặc kiểm tra bộ lọc." />
-
-        {apiError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-4 py-3 text-sm text-rose-100/85"><span>{apiError}</span><div className="flex gap-2"><a href="/login" className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/[0.05]">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)} className="rounded-lg bg-rose-200/10 px-3 py-2 text-xs text-rose-100 hover:bg-rose-200/15">Thử lại</button></div></div>}
+        {apiError && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>{apiError}</span><div className="flex items-center gap-3"><a href="/login" className="font-semibold text-emerald-800">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)} className="font-semibold text-emerald-800">Thử lại</button></div></div>}
 
         <section className="gis-workbench grid gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
           <aside className="order-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 lg:order-1">
@@ -486,11 +483,11 @@ function ArcGISMapPage() {
               })}
               {!loading && !filtered.length && <div className="px-4 py-12 text-center text-sm text-slate-500">{analysisCenter && radiusLoading || intersectsPolygon && intersectsLoading ? 'Đang truy vấn khu vực…' : analysisCenter && radiusError || intersectsPolygon && intersectsError ? 'Không tải được kết quả truy vấn.' : 'Không tìm thấy thửa phù hợp.'}</div>}
             </div>
-            <div className="border-t border-white/[0.07] px-4 py-3 text-[11px] leading-5 text-slate-500">Phóng to để đọc mã thửa. Nhãn Hoàng Sa và Trường Sa được hiển thị bằng tiếng Việt.</div>
+              <div className="border-t border-white/[0.07] px-4 py-2 text-[10px] leading-4 text-slate-500">Phóng to để xem mã thửa.</div>
           </aside>
 
           <div className="order-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e14] lg:order-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3"><div className="flex flex-wrap items-center gap-2 text-xs text-slate-400"><span className="h-2 w-2 rounded-full bg-indigo-300" />Ranh giới thửa <span className="mx-1 text-slate-700">·</span><span className="h-2 w-2 rounded-full border border-slate-950 bg-cyan-200" />Tâm ước tính <span className="mx-1 text-slate-700">·</span><span className="rounded-full border border-amber-200/30 px-2 py-0.5 text-[10px] text-amber-100">Mã thửa hiện khi phóng to</span></div><div className="flex flex-wrap items-center gap-3"><div role="group" aria-label="Chế độ bản đồ" className="inline-flex rounded-lg border border-white/[0.1] bg-[#0b0e14] p-0.5"><button type="button" aria-pressed={basemapMode === 'default'} onClick={() => setBasemapMode('default')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'default' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Mặc định</button><button type="button" aria-pressed={basemapMode === 'satellite'} onClick={() => setBasemapMode('satellite')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'satellite' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Vệ tinh</button></div><span className="text-[11px] text-slate-600">Bấm polygon hoặc điểm để xem popup</span></div></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-2"><div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400"><span className="h-2 w-2 rounded-full bg-indigo-300" />Ranh giới thửa <span className="mx-1 text-slate-700">·</span><span className="h-2 w-2 rounded-full border border-slate-950 bg-cyan-200" />Tâm ước tính</div><div className="flex flex-wrap items-center gap-3"><div role="group" aria-label="Chế độ bản đồ" className="inline-flex rounded-lg border border-white/[0.1] bg-[#0b0e14] p-0.5"><button type="button" aria-pressed={basemapMode === 'default'} onClick={() => setBasemapMode('default')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'default' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Mặc định</button><button type="button" aria-pressed={basemapMode === 'satellite'} onClick={() => setBasemapMode('satellite')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'satellite' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Vệ tinh</button></div><span className="text-[11px] text-slate-600">Bấm thửa để xem hồ sơ</span></div></div>
             <div ref={mapNode} className={`h-[55vh] min-h-[420px] w-full bg-[#171b24] sm:h-[62vh] lg:h-[calc(100vh-250px)] lg:min-h-[560px] ${analysisMode || intersectsMode ? 'cursor-crosshair' : ''}`} aria-label="Bản đồ GIS các bất động sản" />
           </div>
 

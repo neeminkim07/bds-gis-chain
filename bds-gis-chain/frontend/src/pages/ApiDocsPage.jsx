@@ -159,9 +159,9 @@ const endpoints = [
     errors: '400 dữ liệu/geometry sai · 403 cần Admin · 404 không tìm thấy · 409 mã trùng',
   },
   {
-    method: 'DELETE', path: '/api/properties/:id', title: 'Xóa hồ sơ (Admin)', auth: true,
-    description: 'Xóa hồ sơ theo ID database.',
-    response: `{ "ok": true, "data": { "id": 12, "deleted": true } }`,
+    method: 'DELETE', path: '/api/properties/:id', title: 'Lưu trữ hồ sơ (Admin)', auth: true,
+    description: 'Ẩn hồ sơ khỏi tra cứu/bản đồ; dữ liệu và lịch sử xác minh được giữ lại.',
+    response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01", "deleted": true, "softDeleted": true } }`,
     errors: '403 cần Admin · 404 không tìm thấy · 400 ID không hợp lệ',
   },
   {

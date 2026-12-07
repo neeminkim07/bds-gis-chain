@@ -5,9 +5,9 @@ services:
     image: postgis/postgis:16-3.4
     container_name: bds_postgis
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: bds_gis
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the ignored root .env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored root .env file}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the ignored root .env file}
     ports:
       - "5431:5432"
     volumes:

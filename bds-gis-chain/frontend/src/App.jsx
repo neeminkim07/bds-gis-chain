@@ -17,14 +17,22 @@ import { getCachedUser } from './lib/authSession.js';
 const destinations = [
   {
     number: '01',
+    title: 'Tổng quan',
+    description: 'Nắm nhanh quy mô hồ sơ, vị trí và trạng thái ghi nhận.',
+    href: '/dashboard',
+    label: 'Không gian làm việc',
+    icon: 'dashboard',
+  },
+  {
+    number: '02',
     title: 'Bản đồ GIS',
-    description: 'Khám phá vị trí, ranh giới và thông tin các bất động sản trên bản đồ.',
+    description: 'Tra cứu vị trí, ranh giới và hồ sơ theo khu vực.',
     href: '/gis',
     label: 'Không gian',
     icon: 'map',
   },
   {
-    number: '02',
+    number: '03',
     title: 'Quản lý hồ sơ BĐS',
     description: 'Tạo, xem và cập nhật hồ sơ bất động sản trong hệ thống.',
     href: '/properties',
@@ -32,7 +40,7 @@ const destinations = [
     icon: 'building',
   },
   {
-    number: '03',
+    number: '04',
     title: 'Kiểm tra tính toàn vẹn',
     description: 'Đối chiếu hash các phiên bản hồ sơ khi node và smart contract đã được cấu hình.',
     href: '/verify',
@@ -40,7 +48,7 @@ const destinations = [
     icon: 'chain',
   },
   {
-    number: '04',
+    number: '05',
     title: 'Quản trị tài khoản',
     description: 'Quản lý tài khoản, vai trò và trạng thái truy cập.',
     href: '/users',
@@ -48,7 +56,7 @@ const destinations = [
     icon: 'users',
   },
   {
-    number: '05',
+    number: '06',
     title: 'Tài liệu tích hợp',
     description: 'Hướng dẫn kỹ thuật dành cho nhóm phát triển và tích hợp hệ thống.',
     href: '/api-docs',
@@ -60,6 +68,7 @@ const destinations = [
 function FeatureIcon({ name }) {
   const paths = {
     map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" /></>,
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></>,
     building: <><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4" /></>,
     chain: <><path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.72" /><path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72" /></>,
     code: <><path d="m8 17-5-5 5-5M16 7l5 5-5 5M14 4l-4 16" /></>,

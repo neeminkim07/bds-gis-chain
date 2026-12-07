@@ -3,11 +3,11 @@ import AccountMenu from './AccountMenu.jsx';
 import { getCachedUser } from '../lib/authSession.js';
 
 const links = [
-  { href: '/dashboard', label: 'Không gian làm việc', icon: '▦', group: 'NGHIỆP VỤ' },
-  { href: '/properties', label: 'Quản lý hồ sơ', icon: '▤' },
-  { href: '/gis', label: 'Bản đồ địa chính', icon: '⌖' },
+  { href: '/dashboard', label: 'Tổng quan', icon: '▦', group: 'NGHIỆP VỤ' },
+  { href: '/properties', label: 'Hồ sơ BĐS', icon: '▤' },
+  { href: '/gis', label: 'Bản đồ', icon: '⌖' },
   { href: '/verify', label: 'Sổ cái Blockchain', icon: '◇' },
-  { href: '/layers', label: 'Lớp dữ liệu GIS', icon: '▱', admin: true, group: 'QUẢN TRỊ & BÁO CÁO' },
+  { href: '/layers', label: 'Lớp dữ liệu GIS', icon: '▱', admin: true, group: 'QUẢN TRỊ' },
   { href: '/users', label: 'Người dùng & phân quyền', icon: '♙', admin: true },
   { href: '/audit', label: 'Nhật ký hoạt động', icon: '≋', admin: true },
   { href: '/api-docs', label: 'Tài liệu tích hợp', icon: '⌘', group: 'TRỢ GIÚP' },

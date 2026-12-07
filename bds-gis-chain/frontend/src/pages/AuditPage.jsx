@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import MainNavigation from '../components/MainNavigation.jsx';
 import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
-const actionLabels = { create: 'Tạo', update: 'Cập nhật', delete: 'Xóa', bulk_upsert: 'Nhập dữ liệu', register_hash: 'Ghi hash', import: 'Nạp lớp' };
+const actionLabels = { create: 'Tạo', update: 'Cập nhật', delete: 'Lưu trữ', bulk_upsert: 'Nhập dữ liệu', register_hash: 'Ghi hash', import: 'Nạp lớp' };
 const entityLabels = { property: 'Hồ sơ', user: 'Tài khoản', reference_layer: 'Lớp GIS' };
 
 async function fetchAudit() {
