@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import MainNavigation from '../components/MainNavigation.jsx';
-import PageGuide from '../components/PageGuide.jsx';
 import { fetchCurrentUser, getAuthToken, saveAuthSession } from '../lib/authSession.js';
 
 function initialLetters(username = '') {
@@ -73,13 +72,10 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-7 lg:px-10">
       <MainNavigation />
 
-      <section className="mt-10">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Cài đặt tài khoản</p>
+      <section className="mt-7">
         <h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Thông tin cá nhân</h1>
         <p className="mt-2 text-sm text-slate-400">Xem và chỉnh sửa thông tin gắn với tài khoản GIS-CHAIN.</p>
       </section>
-
-      <PageGuide steps={['Kiểm tra tên đăng nhập, email và quyền truy cập.', 'Chọn Chỉnh sửa hồ sơ để cập nhật tên hoặc email.', 'Lưu thay đổi và xem thông báo kết quả ngay trên trang.']} note="Bạn không thể tự đổi quyền truy cập; quản trị viên phụ trách việc này." />
 
       {loading ? <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8 text-sm text-slate-400">Đang tải thông tin tài khoản…</div>
         : !profile ? <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8">
@@ -95,7 +91,7 @@ export default function ProfilePage() {
               {!editing && <button type="button" onClick={() => { setForm({ username: profile.username || '', email: profile.email || '' }); setMessage(null); setEditing(true); }} className="ml-auto rounded-lg border border-white/[0.1] px-3.5 py-2.5 text-sm text-slate-200 transition hover:border-indigo-200/30 hover:text-white">Chỉnh sửa hồ sơ</button>}
             </div>
 
-            <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_0.75fr]">
+            <div className="p-6 sm:p-8">
               <div>
                 <div className="flex items-center justify-between"><h3 className="text-sm font-medium text-white">Thông tin tài khoản</h3>{!editing && <span className="text-[11px] text-slate-600">ID: {profile.id ?? '—'}</span>}</div>
                 {editing ? <form onSubmit={saveProfile} className="mt-5 space-y-4">
@@ -110,11 +106,6 @@ export default function ProfilePage() {
                 {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-lg border px-3 py-2.5 text-xs leading-5 ${message.ok ? 'border-emerald-200/15 bg-emerald-200/[0.04] text-emerald-100/80' : 'border-amber-200/15 bg-amber-200/[0.04] text-amber-100/80'}`}>{message.text}</p>}
               </div>
 
-              <aside className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-                <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Thông báo tài khoản</h3><span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-slate-500">Chưa bật</span></div>
-                <p className="mt-3 text-xs leading-5 text-slate-600">Backend chưa có API thông báo. Khi dịch vụ được tích hợp, các cập nhật tài khoản sẽ xuất hiện tại đây.</p>
-                <a href="/notifications" className="mt-4 inline-flex text-xs font-semibold text-indigo-700 hover:text-indigo-900">Mở trung tâm thông báo →</a>
-              </aside>
             </div>
           </section>}
     </div>

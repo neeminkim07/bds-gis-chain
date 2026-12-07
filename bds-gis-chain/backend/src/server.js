@@ -21,7 +21,7 @@ app.get('/api/health', async (req, res) => {
   try {
     // Câu truy vấn có tham số/không tham số đều đi qua pool; ở đây chỉ cần hỏi phiên bản
     const { rows } = await pool.query(
-      'SELECT PostGIS_Version() AS postgis, (SELECT COUNT(*)::int FROM properties) AS properties'
+      'SELECT PostGIS_Version() AS postgis, (SELECT COUNT(*)::int FROM properties WHERE deleted_at IS NULL) AS properties'
     );
     res.json({ ok: true, ...rows[0] });
   } catch (err) {

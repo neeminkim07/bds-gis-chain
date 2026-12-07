@@ -6,6 +6,5 @@ uploads/
 contracts/artifacts/
 contracts/cache/
 /PROJECT_STATUS.md
-docker-compose.override.yml/
-.env.example
+docker-compose.override.yml
 .vcode

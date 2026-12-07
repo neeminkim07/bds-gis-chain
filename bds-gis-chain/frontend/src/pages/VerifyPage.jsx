@@ -6,7 +6,7 @@ const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
 const integrityLabels = {
   MATCH: ['Khớp với phiên bản blockchain', 'bg-emerald-50 text-emerald-800 border-emerald-200'],
-  MODIFIED: ['Dữ liệu hiện tại khác hash đã ghi', 'bg-rose-50 text-rose-800 border-rose-200'],
+  MODIFIED: ['Đã thay đổi · cần ghi phiên bản mới', 'bg-amber-50 text-amber-800 border-amber-200'],
   NOT_REGISTERED: ['Chưa đăng ký phiên bản', 'bg-amber-50 text-amber-800 border-amber-200'],
   NODE_OFFLINE: ['Node blockchain không kết nối', 'bg-slate-100 text-slate-700 border-slate-200'],
   CONTRACT_NOT_READY: ['Contract chưa sẵn sàng', 'bg-amber-50 text-amber-800 border-amber-200'],
@@ -29,7 +29,7 @@ function StateBadge({ status }) {
 
 export default function VerifyPage() {
   const [items, setItems] = useState([]);
-  const [selectedCode, setSelectedCode] = useState('');
+  const [selectedCode, setSelectedCode] = useState(() => new URLSearchParams(window.location.search).get('code') || '');
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
   const [node, setNode] = useState(null);

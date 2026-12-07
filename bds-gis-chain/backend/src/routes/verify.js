@@ -17,13 +17,13 @@ router.get('/properties', asyncRoute(async (req, res) => {
   const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
   const { rows } = await pool.query(`SELECT p.id,p.code,p.address,p.type,p.updated_at,v.version AS db_version,v.data_hash,v.tx_hash
     FROM properties p LEFT JOIN LATERAL (SELECT version,data_hash,tx_hash FROM property_versions WHERE property_id=p.id ORDER BY version DESC LIMIT 1) v ON true
-    WHERE ($1::text IS NULL OR p.code ILIKE $1 ESCAPE '\\' OR p.address ILIKE $1 ESCAPE '\\') ORDER BY p.updated_at DESC LIMIT 100`, [pattern]);
+    WHERE p.deleted_at IS NULL AND ($1::text IS NULL OR p.code ILIKE $1 ESCAPE '\\' OR p.address ILIKE $1 ESCAPE '\\') ORDER BY p.updated_at DESC LIMIT 100`, [pattern]);
   res.json({ ok: true, data: rows });
 }));
 
 router.get('/:code', asyncRoute(async (req, res) => {
   const code = String(req.params.code || '').trim();
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE code=$1`, [code]);
+  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE code=$1 AND deleted_at IS NULL`, [code]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
   const property = rows[0];
   const current = hashProperty(property);
@@ -44,7 +44,7 @@ router.get('/:code', asyncRoute(async (req, res) => {
 router.post('/sync/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ ok: false, error: { code: 'INVALID_ID', message: 'ID hồ sơ không hợp lệ.' } });
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1`, [id]);
+  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
   const property = rows[0];
   const state = await status();
@@ -69,7 +69,7 @@ router.post('/sync/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
 router.post('/register/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ ok: false, error: { code: 'INVALID_ID', message: 'ID hồ sơ không hợp lệ.' } });
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1`, [id]);
+  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
   const property = rows[0];
   const { hash, canonical } = hashProperty(property);

@@ -1,6 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import AccountMenu from '../components/AccountMenu.jsx';
-import PageGuide from '../components/PageGuide.jsx';
 import { clearAuthSession, fetchCurrentUser, getAuthToken, saveAuthSession } from '../lib/authSession.js';
 
 const authApi = {
@@ -132,10 +130,8 @@ export default function AuthPage({ initialMode = 'login' }) {
             <span className="grid h-10 w-10 place-items-center rounded-xl border border-indigo-300/20 bg-indigo-400/10 text-sm font-semibold text-indigo-200">GC</span>
             GIS-CHAIN
           </a>
-          <div className="flex items-center gap-3"><AccountMenu /><a href="/" className="text-sm text-slate-500 transition hover:text-slate-200">← Trang chủ</a></div>
+          <a href="/" className="text-sm text-slate-500 transition hover:text-slate-200">← Trang chủ</a>
         </header>
-
-        <PageGuide title="Đăng nhập trong vài bước" steps={mode === 'login' ? ['Nhập tên đăng nhập hoặc email đã đăng ký.', 'Nhập mật khẩu và chọn Đăng nhập.', 'Sau khi đăng nhập, trang Tổng quan sẽ mở tự động.'] : ['Chọn Tạo tài khoản.', 'Nhập tên đăng nhập, mật khẩu tối thiểu 12 ký tự và email nếu muốn.', 'Đăng ký xong, đăng nhập bằng tên đăng nhập hoặc email.']} note="Tài khoản mới bắt đầu với quyền người dùng thông thường. Quản trị viên sẽ cấp thêm quyền khi cần." />
 
         <div className="mt-5 grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/[0.06] md:grid-cols-[0.9fr_1.1fr]">
           <section className="hidden flex-col justify-between border-r border-slate-200 bg-gradient-to-b from-emerald-50 to-white p-9 md:flex lg:p-12">
@@ -197,26 +193,14 @@ export default function AuthPage({ initialMode = 'login' }) {
             </form>
 
             {(sessionChecking || sessionUser || sessionError) && <section className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4" aria-live="polite">
-              {sessionChecking && <p className="text-sm text-slate-400">Đang xác minh phiên đăng nhập với <code className="text-indigo-200">GET /api/auth/me</code>…</p>}
-              {sessionUser && <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-emerald-200">Token hợp lệ · GET /api/auth/me</p><p className="mt-1 text-sm font-medium text-white">{sessionUser.username}</p><p className="mt-0.5 text-xs text-slate-500">Vai trò: {sessionUser.role}</p></div><button type="button" onClick={logout} className="rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-slate-300 transition hover:border-rose-300/30 hover:text-rose-200">Đăng xuất</button></div>}
+              {sessionChecking && <p className="text-sm text-slate-400">Đang xác minh phiên đăng nhập…</p>}
+              {sessionUser && <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-emerald-200">Phiên đăng nhập hợp lệ</p><p className="mt-1 text-sm font-medium text-white">{sessionUser.username}</p><p className="mt-0.5 text-xs text-slate-500">Vai trò: {sessionUser.role}</p></div><button type="button" onClick={logout} className="rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-slate-300 transition hover:border-rose-300/30 hover:text-rose-200">Đăng xuất</button></div>}
               {sessionError && <p className="text-xs leading-5 text-amber-100/80">{sessionError}</p>}
             </section>}
 
             {result && <div role={result.ok ? 'status' : 'alert'} className={`mt-5 rounded-xl border p-4 ${result.ok ? 'border-emerald-300/20 bg-emerald-300/[0.06]' : 'border-rose-300/20 bg-rose-300/[0.05]'}`}>
-              <div className="flex items-center justify-between gap-3"><p className={`text-sm font-medium ${result.ok ? 'text-emerald-200' : 'text-rose-200'}`}>{result.message}</p>{result.status && <span className="font-mono text-xs text-slate-500">HTTP {result.status}</span>}</div>
-              {result.data && <details className="mt-3"><summary className="cursor-pointer text-xs text-slate-400">Xem JSON phản hồi</summary><pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-black/20 p-3 text-[11px] leading-5 text-slate-300">{JSON.stringify(result.data, (key, value) => ['token', 'accessToken'].includes(key) ? '<đã ẩn; token lưu trong phiên>' : value, 2)}</pre></details>}
-              {result.error && <p className="mt-2 text-xs text-slate-500">{result.error}</p>}
+              <p className={`text-sm font-medium ${result.ok ? 'text-emerald-200' : 'text-rose-200'}`}>{result.message}</p>
             </div>}
-
-            <details className="mt-6 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
-              <summary className="cursor-pointer text-xs font-medium text-slate-300">Hợp đồng API frontend đang dùng</summary>
-              <div className="mt-3 space-y-3 text-xs leading-5 text-slate-400">
-                <p><code className="text-indigo-200">POST /api/auth/login</code> và <code className="text-indigo-200">POST /api/auth/register</code></p>
-                <p>Request: <code>{'{ username, password }'}</code>; đăng ký có thể gửi thêm email. Backend tự gán role mặc định.</p>
-                <p>Đăng nhập nhận token, sau đó frontend gọi <code>GET /api/auth/me</code>. JSON được hiển thị để đối chiếu nhưng JWT được ẩn.</p>
-                <p>Đăng ký mới được backend gán quyền User. Tác vụ quản trị chỉ dành cho tài khoản Admin.</p>
-              </div>
-            </details>
           </section>
         </div>
         <p className="mt-5 text-center text-[11px] text-slate-600">Mật khẩu chỉ được gửi tới backend khi bấm nút; giao diện không lưu mật khẩu trong trình duyệt.</p>

@@ -14,10 +14,21 @@ npm run dev
 
 Để dùng cùng một cổng backend, build frontend trước bằng `npm run build` trong `frontend/`, rồi chạy backend. Express phục vụ `frontend/dist` và chuyển các đường dẫn giao diện về SPA. Nếu mở trực tiếp `http://localhost:4000/api-docs` trước khi build frontend, route giao diện chưa có để phục vụ.
 
+## Cấu hình môi trường và database
+
+Các tệp `.env` chứa mật khẩu/khóa riêng và đã được Git bỏ qua. Tạo root `.env` từ `.env.example`, rồi thay mật khẩu mẫu bằng chuỗi ngẫu nhiên mới. Trong `backend/.env`, đặt `DATABASE_URL` dùng cùng user, password và database với root `.env`; không đưa hai tệp `.env` vào bản nộp.
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+`docker compose up -d` khởi chạy PostgreSQL/PostGIS với thông tin lấy từ root `.env`. Nếu volume database cũ đã được khởi tạo bằng mật khẩu khác, đổi mật khẩu role trong database trước khi cập nhật `.env`; Docker không tự đổi mật khẩu trên volume cũ.
+
 ## Khởi chạy backend
 
 ```powershell
-Copy-Item backend/.env.example backend/.env
 cd backend
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 # Dán secret vừa tạo vào JWT_SECRET trong backend/.env.
@@ -25,17 +36,17 @@ npm install
 npm run dev
 ```
 
-`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. Dùng `npm start` khi muốn chạy server không có chế độ tự theo dõi file.
+`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. `dev` và `start` tự chạy migration idempotent để thêm cột `deleted_at` cho lưu trữ hồ sơ. Có thể chạy riêng bằng `npm run migrate`.
 
 `JWT_SECRET` cần là chuỗi ngẫu nhiên ít nhất 32 ký tự. Backend luôn đọc file `backend/.env` theo đường dẫn của mã nguồn, kể cả khi tiến trình được khởi chạy từ thư mục gốc; biến môi trường của hệ thống được ưu tiên nếu đã đặt. Không dùng giá trị placeholder trong môi trường chia sẻ.
 
-PostgreSQL mặc định được Compose mở ở `localhost:5431`:
+PostgreSQL được Compose mở ở `localhost:5431`:
 
 ```powershell
 docker compose up -d
 ```
 
-Schema tự chạy khi tạo volume lần đầu. Với database/volume đã tồn tại, áp dụng migration an toàn để thêm cột email/index mà không xóa dữ liệu bằng `psql -U postgres -d bds_gis -f db/01_schema.sql` từ thư mục dự án (hoặc chạy nội dung file qua công cụ quản trị DB). Script schema không còn `DROP TABLE` và có thể chạy lại.
+Schema tự chạy khi tạo volume lần đầu. Với database/volume đã tồn tại, áp dụng `db/01_schema.sql` để thêm bảng/cột còn thiếu mà không xóa dữ liệu. Migration khởi động backend thêm cột lưu trữ cho hồ sơ hiện có. Hồ sơ lưu trữ bị ẩn khỏi danh sách, bản đồ, thống kê và xác minh hiện hành; phiên bản PostgreSQL và lịch sử blockchain được giữ nguyên. Mã hồ sơ đã lưu trữ không thể dùng để nhập hồ sơ khác.
 
 ## API xác thực
 
@@ -112,7 +123,9 @@ Admin có thể mở **Lớp dữ liệu GIS** để nhập GeoJSON cho vùng n�
 
 ## Blockchain local
 
-Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Cài dependencies ở `contracts/`, mở node `npm run node`, rồi deploy ở cửa sổ khác bằng `npm run deploy:local`. Deployment lưu địa chỉ vào `contracts/deployed-address.json`. Backend cần các biến `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` và `BLOCKCHAIN_PRIVATE_KEY` trong `backend/.env`. Địa chỉ tương ứng với private key backend phải được cấp `writer` trong contract; lệnh local dùng `WRITER_ADDRESS=0x... npm run grant-writer:local` trong PowerShell có thể dùng `$env:WRITER_ADDRESS='0x...'; npm run grant-writer:local`.
+Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Cài dependencies ở `contracts/`, mở node `npm run node`, rồi deploy ở cửa sổ khác bằng `npm run deploy:local`. Deployment lưu địa chỉ vào `contracts/deployed-address.json`. Backend đọc `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` và `BLOCKCHAIN_PRIVATE_KEY` từ `backend/.env`. Dùng khóa của một tài khoản Hardhat local; không dùng khóa phát triển công khai này trên testnet/mainnet. Chủ contract đã có quyền writer; nếu dùng khóa khác, chạy `npm run grant-writer:local` (script tự đọc khóa backend và cấp quyền).
+
+Sau khi node và contract hoạt động, chạy `npm run blockchain:smoke` trong `backend/`. Lệnh ghi một hash kiểm tra có mã `SMOKE-*`, đọc lại lịch sử on-chain để so hash và in transaction hash. Dữ liệu kiểm tra chỉ nằm trên node local và mất khi node được reset.
 
 Không có private key mặc định trong backend. Contract chỉ lưu hash SHA-256, không lưu hồ sơ hoặc dữ liệu cá nhân. Xác minh chỉ phát hiện khác biệt so với hash đã ghi; không xác nhận quyền sở hữu hoặc tính pháp lý.
 

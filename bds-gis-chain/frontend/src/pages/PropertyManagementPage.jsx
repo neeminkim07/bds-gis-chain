@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import MainNavigation from '../components/MainNavigation.jsx';
-import PageGuide from '../components/PageGuide.jsx';
 import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = {
@@ -71,19 +70,6 @@ function Icon({ name, className = 'h-4 w-4' }) {
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
   };
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>{paths[name]}</svg>;
-}
-
-function Metric({ label, value, hint, icon }) {
-  return (
-    <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-5">
-      <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>{label}</span>
-        <span className="text-slate-400"><Icon name={icon} /></span>
-      </div>
-      <div className="mt-3 text-2xl font-medium tracking-tight text-slate-100">{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{hint}</div>
-    </div>
-  );
 }
 
 function BoundaryEditor({ geometry, onChange }) {
@@ -247,7 +233,7 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
           </dl>
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><p className="text-xs text-slate-500">Mô tả</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{property.description || 'Chưa có mô tả.'}</p></div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            {!canManage ? <p className="text-xs text-slate-500">Chỉ tài khoản Admin được sửa hoặc xóa hồ sơ.</p> : confirmDelete ? <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/15 bg-rose-300/[0.04] p-3"><p className="text-sm text-rose-100/80">Xóa {property.code} khỏi database?</p><div className="flex gap-2"><button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">Hủy</button><button type="button" disabled={saving} onClick={async () => { try { setSaving(true); await onDelete(property.code); } catch (error) { setFormError(error.message || 'Không xóa được hồ sơ.'); } finally { setSaving(false); } }} className="rounded-lg bg-rose-400 px-3 py-2 text-xs font-medium text-slate-950 disabled:opacity-50">{saving ? 'Đang xóa…' : 'Xác nhận xóa'}</button></div></div> : <><p className="text-xs text-slate-500">Thay đổi sẽ được lưu vào PostgreSQL.</p><div className="flex gap-2"><button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg border border-rose-300/20 px-3 py-2 text-sm text-rose-200 hover:bg-rose-300/[0.08]">Xóa</button><button type="button" onClick={onEdit} className="rounded-lg bg-indigo-300 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-indigo-200">Sửa hồ sơ</button></div></>}
+            {!canManage ? <p className="text-xs text-slate-500">Chỉ tài khoản Admin được sửa hoặc lưu trữ hồ sơ.</p> : confirmDelete ? <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/25 bg-amber-50 p-3"><p className="text-sm text-amber-950">Đưa {property.code} vào lưu trữ? Hash và lịch sử blockchain vẫn được giữ.</p><div className="flex gap-2"><button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Hủy</button><button type="button" disabled={saving} onClick={async () => { try { setSaving(true); await onDelete(property.code); } catch (error) { setFormError(error.message || 'Không lưu trữ được hồ sơ.'); } finally { setSaving(false); } }} className="rounded-lg bg-amber-700 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">{saving ? 'Đang lưu trữ…' : 'Xác nhận lưu trữ'}</button></div></div> : <><p className="text-xs text-slate-500">Thay đổi sẽ được lưu vào PostgreSQL.</p><div className="flex gap-2"><button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg border border-amber-300/40 px-3 py-2 text-sm text-amber-800 hover:bg-amber-50">Lưu trữ</button><button type="button" onClick={onEdit} className="rounded-lg bg-indigo-300 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-indigo-200">Sửa hồ sơ</button></div></>}
             {formError && <p role="alert" className="mt-3 w-full text-xs text-rose-200">{formError}</p>}
           </div>
           </>
@@ -278,6 +264,8 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   const [pageError, setPageError] = useState('');
   const [operationError, setOperationError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [chainDetail, setChainDetail] = useState(null);
+  const [chainDetailError, setChainDetailError] = useState('');
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
   const [types, setTypes] = useState([]);
   const [minArea, setMinArea] = useState('');
@@ -311,6 +299,23 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   }, [reloadKey]);
 
   useEffect(() => {
+    if (!detailCode) { setChainDetail(null); setChainDetailError(''); return undefined; }
+    const controller = new AbortController();
+    setChainDetail(null);
+    setChainDetailError('');
+    const token = getAuthToken();
+    fetch(`/api/verify/${encodeURIComponent(detailCode)}`, { signal: controller.signal, headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body?.error?.message || body?.message || 'Không tải được trạng thái blockchain.');
+        return body.data;
+      })
+      .then((data) => { if (!controller.signal.aborted) setChainDetail(data); })
+      .catch((error) => { if (!controller.signal.aborted) setChainDetailError(error.message); });
+    return () => controller.abort();
+  }, [detailCode, reloadKey]);
+
+  useEffect(() => {
     if (!detailCode) return;
     const found = properties.find((property) => property.code === detailCode);
     if (found) setDialogProperty(found);
@@ -334,7 +339,6 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   }), [filtered, sortKey, sortDirection]);
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const visible = sorted.slice((page - 1) * pageSize, page * pageSize);
-  const totalValue = properties.reduce((sum, property) => sum + (Number(property.price) || 0), 0);
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -368,6 +372,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
       const saved = fromApiProperty(body.data);
       setProperties((current) => current.map((property) => property.id === saved.id ? saved : property));
       setDialogProperty(saved);
+      setReloadKey((key) => key + 1);
       return saved;
     } catch (error) {
       setOperationError(error.message || 'Không cập nhật được hồ sơ trong database.');
@@ -446,7 +451,10 @@ export default function PropertyManagementPage({ detailCode = '' }) {
     if (loading) return <main className="min-h-screen bg-canvas px-5 pt-20 text-center text-sm text-slate-400">Đang tải hồ sơ từ PostgreSQL…</main>;
     if (pageError) return <main className="min-h-screen bg-canvas px-5 pt-20 text-center"><p className="text-sm text-rose-200">{pageError}</p><a href="/properties" className="mt-4 inline-block text-sm text-indigo-200">Quay lại danh sách</a></main>;
     const center = property?.geometry ? L.geoJSON(property.geometry).getBounds().getCenter() : null;
-    return <main className="min-h-screen bg-canvas text-slate-100"><div className="mx-auto max-w-5xl px-5 pb-10 pt-6 sm:px-8 lg:px-12"><MainNavigation rightSlot={<span className="rounded-full border border-amber-200/10 bg-amber-200/[0.04] px-3 py-1.5 text-xs text-amber-100/70">Dữ liệu PostgreSQL</span>} /><a href="/properties" className="mt-7 inline-flex items-center gap-2 text-sm text-indigo-200 hover:text-white">← Quay lại danh sách hồ sơ</a>{property ? <><section className="mt-7 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Chi tiết hồ sơ · {typeLabels[property.type] || property.type}</p><h1 className="mt-2 text-3xl font-medium text-white">{property.code}</h1><p className="mt-2 text-sm text-slate-400">{property.address || 'Chưa cập nhật địa chỉ'}</p></div><span className="rounded-full border border-slate-300/10 px-3 py-1.5 text-xs text-slate-400">Blockchain chưa kết nối</span></section><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[['Chủ hồ sơ', property.owner_name || 'Chưa cập nhật'], ['Loại hình', typeLabels[property.type] || property.type], ['Diện tích', `${areaNumber.format(property.area)} m²`], ['Giá tham khảo', formatPrice(property.price)], ['Tình trạng giấy tờ', property.document_status || 'Chưa cung cấp'], ['Tâm ranh giới ước tính', center ? `${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}` : 'Chưa có tọa độ']].map(([label, value]) => <article key={label} className="rounded-xl border border-white/[0.08] bg-panel p-5"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-sm text-slate-200">{value}</p></article>)}</div><section className="mt-4 rounded-xl border border-white/[0.08] bg-panel p-5"><h2 className="text-sm font-medium text-white">Mô tả hồ sơ</h2><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-400">{property.description || 'Chưa có mô tả.'}</p></section><div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4"><p className="max-w-2xl text-xs leading-5 text-slate-400">Thông tin được đọc từ PostgreSQL. Trạng thái giấy tờ không xác minh quyền sở hữu pháp lý hoặc blockchain.</p><div className="flex gap-2">{center && <a href={`/gis?property=${encodeURIComponent(property.code)}`} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-200 hover:bg-white/[0.04]">Xem trên bản đồ</a>}{canManage && <><button type="button" onClick={async () => { if (window.confirm(`Xóa hồ sơ ${property.code} khỏi database?`)) { try { await deleteProperty(property.code); } catch (error) { window.alert(error.message || 'Không xóa được hồ sơ.'); } } }} className="rounded-lg border border-rose-300/20 px-3 py-2.5 text-sm text-rose-200 hover:bg-rose-300/[0.06]">Xóa</button><button type="button" onClick={() => { setDialogProperty(property); setDialogMode('edit'); }} className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Chỉnh sửa hồ sơ</button></>}</div></div></> : <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-8"><h1 className="text-xl font-medium text-white">Không tìm thấy hồ sơ</h1><p className="mt-2 text-sm text-slate-400">Mã hồ sơ này không có trong database.</p></section>}</div>{dialogMode === 'edit' && property && <PropertyModal key={`edit-${property.code}`} mode="edit" property={property} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => {}} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} />}</main>;
+    const chainLabels = { MATCH: 'Khớp với phiên bản đã ghi', MODIFIED: 'Đã thay đổi · cần ghi phiên bản mới', NOT_REGISTERED: 'Chưa ghi lên blockchain', NODE_OFFLINE: 'Node blockchain chưa kết nối', CONTRACT_NOT_READY: 'Contract chưa sẵn sàng', READ_ERROR: 'Không đọc được lịch sử blockchain' };
+    const chainIntegrity = chainDetail?.integrity;
+    const chainTone = chainIntegrity === 'MATCH' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : chainIntegrity === 'MODIFIED' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-600';
+    return <main className="min-h-screen bg-canvas text-slate-100"><div className="mx-auto max-w-5xl px-5 pb-10 pt-6 sm:px-8 lg:px-12"><MainNavigation /><a href="/properties" className="mt-6 inline-flex items-center gap-2 text-sm text-indigo-200 hover:text-white">← Quay lại danh sách hồ sơ</a>{property ? <><section className="mt-5 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Chi tiết hồ sơ · {typeLabels[property.type] || property.type}</p><h1 className="mt-2 text-2xl font-semibold text-white">{property.code}</h1><p className="mt-1 text-sm text-slate-400">{property.address || 'Chưa cập nhật địa chỉ'}</p></div><span className={`rounded-full border px-3 py-1.5 text-xs ${chainTone}`}>{chainDetail ? chainLabels[chainIntegrity] || 'Chưa có trạng thái' : chainDetailError ? 'Chưa xác minh được blockchain' : 'Đang kiểm tra blockchain…'}</span></section>{chainIntegrity === 'MODIFIED' && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Hồ sơ đã thay đổi kể từ lần ghi hash gần nhất. Hãy ghi phiên bản mới tại <a href={`/verify?code=${encodeURIComponent(property.code)}`} className="font-semibold underline">trang xác minh blockchain</a> để cập nhật dấu vân tay.</p>}{chainDetailError && <p role="status" className="mt-4 text-xs text-slate-500">{chainDetailError}</p>}<div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['Chủ hồ sơ', property.owner_name || 'Chưa cập nhật'], ['Loại hình', typeLabels[property.type] || property.type], ['Diện tích', `${areaNumber.format(property.area)} m²`], ['Giá tham khảo', formatPrice(property.price)], ['Tình trạng giấy tờ', property.document_status || 'Chưa cung cấp'], ['Tâm ranh giới ước tính', center ? `${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}` : 'Chưa có tọa độ']].map(([label, value]) => <article key={label} className="rounded-xl border border-white/[0.08] bg-panel p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1.5 text-sm text-slate-200">{value}</p></article>)}</div><section className="mt-3 rounded-xl border border-white/[0.08] bg-panel p-4"><h2 className="text-sm font-medium text-white">Mô tả hồ sơ</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">{property.description || 'Chưa có mô tả.'}</p></section><div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4"><p className="max-w-2xl text-xs leading-5 text-slate-400">Hash chỉ dùng để đối chiếu nội dung phiên bản, không xác nhận quyền sở hữu pháp lý.</p><div className="flex gap-2">{center && <a href={`/gis?property=${encodeURIComponent(property.code)}`} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-200 hover:bg-white/[0.04]">Xem trên bản đồ</a>}{canManage && <><button type="button" onClick={async () => { if (window.confirm(`Lưu trữ hồ sơ ${property.code}? Lịch sử hash blockchain sẽ được giữ nguyên.`)) { try { await deleteProperty(property.code); } catch (error) { window.alert(error.message || 'Không lưu trữ được hồ sơ.'); } } }} className="rounded-lg border border-amber-300/30 px-3 py-2.5 text-sm text-amber-800 hover:bg-amber-50">Lưu trữ</button><button type="button" onClick={() => { setDialogProperty(property); setDialogMode('edit'); }} className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Chỉnh sửa hồ sơ</button></>}</div></div></> : <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-8"><h1 className="text-xl font-medium text-white">Không tìm thấy hồ sơ</h1><p className="mt-2 text-sm text-slate-400">Mã hồ sơ này không có trong database.</p></section>}</div>{dialogMode === 'edit' && property && <PropertyModal key={`edit-${property.code}`} mode="edit" property={property} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => {}} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} />}</main>;
   }
 
   return (
@@ -454,26 +462,18 @@ export default function PropertyManagementPage({ detailCode = '' }) {
       <div className="mx-auto max-w-7xl px-5 pb-10 pt-6 sm:px-8 lg:px-12">
         <MainNavigation />
 
-        <section className="mt-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <section className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Danh mục tài sản</p>
-            <h1 className="mt-3 text-3xl font-medium tracking-tight text-white sm:text-4xl">Hồ sơ bất động sản</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Tìm kiếm, lọc và xem chi tiết hồ sơ. Quản trị viên có thể thêm, cập nhật hoặc gỡ hồ sơ.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-white">Hồ sơ bất động sản</h1>
+            <p className="mt-1 text-xs text-slate-400">Tìm kiếm, lọc và xem thông tin hồ sơ.</p>
           </div>
           <div className="flex flex-wrap gap-2">{canManage && <><button type="button" onClick={() => { setImportOpen(true); setImportError(''); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">Nhập GeoJSON</button><button type="button" onClick={() => { setDialogProperty(null); setDialogMode('create'); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-indigo-200"><Icon name="plus" />Thêm hồ sơ</button></>}</div>
         </section>
 
-        <PageGuide steps={['Tìm theo mã, địa chỉ hoặc loại hình để thu hẹp danh sách.', 'Mở hồ sơ để xem thông tin và vị trí trên bản đồ.', 'Quản trị viên có thể tạo, chỉnh sửa hoặc xóa hồ sơ; thay đổi sẽ lưu ngay.']} note="Mọi tài khoản đều có thể tra cứu. Chỉ quản trị viên mới được thay đổi dữ liệu hồ sơ." />
-
         {(pageError || operationError) && <p role="status" className="mt-4 rounded-lg border border-amber-200/15 bg-amber-200/[0.04] px-4 py-3 text-xs leading-5 text-amber-100/80">{pageError || operationError}</p>}
         {importNotice && <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{importNotice}</p>}
 
-        <section aria-label="Tổng quan hồ sơ" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Metric label="Tổng hồ sơ" value={money.format(properties.length)} hint="Hồ sơ hiện có" icon="home" />
-          <Metric label="Loại hình" value={money.format(new Set(properties.map((item) => item.type)).size)} hint="Nhà ở, căn hộ, đất, thương mại" icon="area" />
-          <Metric label="Tổng diện tích" value={`${areaNumber.format(properties.reduce((sum, item) => sum + (Number(item.area) || 0), 0))} m²`} hint="Theo diện tích hồ sơ hiện có" icon="area" />
-          <Metric label="Tổng giá tham khảo" value={`${(totalValue / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ`} hint="Cộng từ hồ sơ có giá" icon="pin" />
-        </section>
+        <p className="mt-4 text-xs text-slate-500"><strong className="font-semibold text-slate-300">{money.format(filtered.length)}</strong> hồ sơ phù hợp · Tổng diện tích {areaNumber.format(properties.reduce((sum, item) => sum + (Number(item.area) || 0), 0))} m²</p>
 
         <section className="mt-8 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70">
           <div className="border-b border-white/[0.07] p-4 sm:p-5">
@@ -488,12 +488,12 @@ export default function PropertyManagementPage({ detailCode = '' }) {
 
           {visible.length && viewMode === 'table' ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse text-left">
-                <thead><tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-[0.12em] text-slate-500"><th className="px-5 py-3.5 font-medium"><button onClick={() => sortBy('code')}>Mã / Loại hình</button></th><th className="px-5 py-3.5 font-medium"><button onClick={() => sortBy('address')}>Địa chỉ</button></th><th className="px-5 py-3.5 font-medium"><button onClick={() => sortBy('owner_name')}>Chủ hồ sơ</button></th><th className="px-5 py-3.5 text-right font-medium"><button onClick={() => sortBy('area')}>Diện tích</button></th><th className="px-5 py-3.5 text-right font-medium"><button onClick={() => sortBy('price')}>Giá tham khảo</button></th><th className="px-5 py-3.5 font-medium">Blockchain</th><th className="px-5 py-3.5" /></tr></thead>
-                <tbody>{visible.map((property) => <tr key={property.code} className="border-b border-white/[0.045] last:border-0 hover:bg-white/[0.02]"><td className="px-5 py-4"><div className="text-sm font-medium text-slate-200">{property.code}</div><div className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</div></td><td className="max-w-xs px-5 py-4 text-sm text-slate-300"><span className="line-clamp-2">{property.address || 'Chưa cập nhật'}</span></td><td className="px-5 py-4 text-sm text-slate-400">{property.owner_name || 'Chưa cập nhật'}</td><td className="px-5 py-4 text-right text-sm tabular-nums text-slate-300">{areaNumber.format(property.area)} m²</td><td className="px-5 py-4 text-right text-sm tabular-nums text-slate-300">{formatPrice(property.price)}</td><td className="px-5 py-4"><span className="rounded-full border border-slate-300/10 px-2 py-1 text-[10px] text-slate-400">Chưa có dữ liệu chain</span></td><td className="px-5 py-4 text-right"><a href={`/properties/${encodeURIComponent(property.code)}`} aria-label={`Xem ${property.code}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-indigo-200 hover:bg-indigo-300/10">Chi tiết <Icon name="arrow" className="h-3.5 w-3.5" /></a></td></tr>)}</tbody>
+              <table className="w-full min-w-[1040px] border-collapse text-left">
+                <thead><tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-[0.12em] text-slate-500"><th className="px-4 py-3 font-medium"><button onClick={() => sortBy('code')}>Mã / Loại hình</button></th><th className="px-4 py-3 font-medium"><button onClick={() => sortBy('address')}>Địa chỉ</button></th><th className="px-4 py-3 font-medium"><button onClick={() => sortBy('owner_name')}>Chủ hồ sơ</button></th><th className="px-4 py-3 text-right font-medium"><button onClick={() => sortBy('area')}>Diện tích</button></th><th className="px-4 py-3 text-right font-medium"><button onClick={() => sortBy('price')}>Giá tham khảo</button></th><th className="px-4 py-3 font-medium">Trạng thái</th><th className="px-4 py-3 font-medium">Blockchain</th><th className="px-4 py-3" /></tr></thead>
+                <tbody>{visible.map((property) => { const documentStatus = property.document_status || 'Chưa cung cấp'; const statusStyle = documentStatus === 'Đã tiếp nhận' ? 'border-emerald-200/20 bg-emerald-200/[0.06] text-emerald-200' : documentStatus === 'Cần bổ sung' ? 'border-amber-200/20 bg-amber-200/[0.06] text-amber-200' : 'border-white/10 bg-white/[0.035] text-slate-400'; return <tr key={property.code} className="border-b border-white/[0.045] last:border-0 hover:bg-white/[0.02]"><td className="px-4 py-3"><div className="text-sm font-medium text-slate-200">{property.code}</div><div className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</div></td><td className="max-w-xs px-4 py-3 text-sm text-slate-300"><span className="line-clamp-2">{property.address || 'Chưa cập nhật'}</span></td><td className="px-4 py-3 text-sm text-slate-400">{property.owner_name || 'Chưa cập nhật'}</td><td className="px-4 py-3 text-right text-sm tabular-nums text-slate-300">{areaNumber.format(property.area)} m²</td><td className="px-4 py-3 text-right text-sm tabular-nums text-slate-300">{formatPrice(property.price)}</td><td className="px-4 py-3"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[10px] ${statusStyle}`}>{documentStatus}</span></td><td className="px-4 py-3"><a href={`/verify?code=${encodeURIComponent(property.code)}`} className="inline-flex whitespace-nowrap rounded-full border border-white/10 px-2 py-1 text-[10px] text-slate-400 hover:text-indigo-200">Xem trạng thái</a></td><td className="px-4 py-3 text-right"><a href={`/properties/${encodeURIComponent(property.code)}`} aria-label={`Xem ${property.code}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-indigo-200 hover:bg-indigo-300/10">Chi tiết <Icon name="arrow" className="h-3.5 w-3.5" /></a></td></tr>; })}</tbody>
               </table>
             </div>
-          ) : visible.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((property) => <article key={property.code} className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0b0e14]"><div className="grid h-32 place-items-center bg-slate-50 text-xs text-slate-500">Chưa có ảnh hồ sơ</div><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-white">{property.code}</h3><p className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</p></div><span className="rounded-full border border-slate-300/10 px-2 py-1 text-[10px] text-slate-400">Chưa có dữ liệu chain</span></div><p className="mt-3 line-clamp-2 text-xs text-slate-400">{property.address || 'Chưa cập nhật'}</p><div className="mt-3 flex items-center justify-between text-xs"><span className="text-slate-400">{areaNumber.format(property.area)} m²</span><span className="text-slate-300">{formatPrice(property.price)}</span></div><a href={`/properties/${encodeURIComponent(property.code)}`} className="mt-4 block w-full rounded-lg border border-white/[0.09] px-3 py-2 text-center text-xs text-indigo-200 hover:bg-indigo-300/[0.08]">Xem chi tiết</a></div></article>)}</div> : <div className="px-5 py-16 text-center"><p className="text-sm text-slate-300">Không có hồ sơ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thử đổi bộ lọc hoặc xóa bộ lọc.</p></div>}
+          ) : visible.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((property) => <article key={property.code} className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0b0e14]"><div className="grid h-32 place-items-center bg-slate-50 text-xs text-slate-500">Chưa có ảnh hồ sơ</div><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-white">{property.code}</h3><p className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</p></div><a href={`/verify?code=${encodeURIComponent(property.code)}`} className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-slate-400 hover:text-indigo-200">Xem blockchain</a></div><p className="mt-3 line-clamp-2 text-xs text-slate-400">{property.address || 'Chưa cập nhật'}</p><div className="mt-3 flex items-center justify-between text-xs"><span className="text-slate-400">{areaNumber.format(property.area)} m²</span><span className="text-slate-300">{formatPrice(property.price)}</span></div><a href={`/properties/${encodeURIComponent(property.code)}`} className="mt-4 block w-full rounded-lg border border-white/[0.09] px-3 py-2 text-center text-xs text-indigo-200 hover:bg-indigo-300/[0.08]">Xem chi tiết</a></div></article>)}</div> : <div className="px-5 py-16 text-center"><p className="text-sm text-slate-300">Không có hồ sơ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thử đổi bộ lọc hoặc xóa bộ lọc.</p></div>}
 
           <div className="flex flex-col gap-3 border-t border-white/[0.07] px-4 py-3.5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span>Trang {page} / {pageCount} · Mỗi trang {pageSize} hồ sơ</span>

@@ -86,7 +86,7 @@ router.get('/', asyncRoute(async (req, res) => {
   const search = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
   const params = [req.query.type || null, areaMin, areaMax, priceMin, priceMax, search, limit, (page - 1) * limit];
   const { rows } = await pool.query(`SELECT ${FIELDS}, COUNT(*) OVER()::int AS total_count FROM properties
-    WHERE ($1::text IS NULL OR type=$1) AND ($2::numeric IS NULL OR area >= $2) AND ($3::numeric IS NULL OR area <= $3)
+    WHERE deleted_at IS NULL AND ($1::text IS NULL OR type=$1) AND ($2::numeric IS NULL OR area >= $2) AND ($3::numeric IS NULL OR area <= $3)
       AND ($4::numeric IS NULL OR price >= $4) AND ($5::numeric IS NULL OR price <= $5)
       AND ($6::text IS NULL OR code ILIKE $6 ESCAPE '\\' OR address ILIKE $6 ESCAPE '\\')
     ORDER BY updated_at DESC,id LIMIT $7 OFFSET $8`, params);
@@ -96,7 +96,7 @@ router.get('/', asyncRoute(async (req, res) => {
 
 router.get('/:id', asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1`, [id]);
+  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
   res.json({ ok: true, data: rows[0] });
 }));
@@ -126,13 +126,15 @@ router.post('/bulk', requireRole('Admin'), asyncRoute(async (req, res) => {
     await client.query('BEGIN');
     for (const property of validated) {
       if (property.boundary) {
-        const existing = await client.query('SELECT id FROM properties WHERE lower(code)=lower($1)', [property.code]);
+        const existing = await client.query('SELECT id,deleted_at FROM properties WHERE lower(code)=lower($1)', [property.code]);
+        if (existing.rows[0]?.deleted_at) throw badRequest(`Mã ${property.code} thuộc hồ sơ đã lưu trữ và không thể nhập lại.`);
         const boundaryChecks = await inspectBoundary(client, property.boundary, existing.rows[0]?.id ?? null);
         const failures = boundaryChecks.checks.filter((check) => check.status === 'fail');
         if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
       }
-      await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() RETURNING')}`,
+      const upsert = await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() WHERE properties.deleted_at IS NULL RETURNING')}`,
       [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
+      if (!upsert.rows[0]) throw badRequest(`Mã ${property.code} thuộc hồ sơ đã lưu trữ và không thể nhập lại.`);
     }
     await client.query('COMMIT');
     await recordAudit(req, { action: 'bulk_upsert', entityType: 'property', entityId: null, summary: `Nhập/cập nhật ${validated.length} hồ sơ`, metadata: { count: validated.length } });
@@ -167,7 +169,7 @@ router.put('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,
     boundary=CASE WHEN $8::jsonb IS NULL THEN boundary ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3))::geometry(MultiPolygon,4326) END,
     location=CASE WHEN $8::jsonb IS NULL THEN location ELSE ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326) END,
-    updated_at=now() WHERE id=$1 RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
+    updated_at=now() WHERE id=$1 AND deleted_at IS NULL RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
   await recordAudit(req, { action: 'update', entityType: 'property', entityId: rows[0].id, summary: `Cập nhật hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
   res.json({ ok: true, data: rows[0] });
@@ -175,10 +177,10 @@ router.put('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
 
 router.delete('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
-  const { rowCount } = await pool.query('DELETE FROM properties WHERE id=$1', [id]);
-  if (!rowCount) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
-  await recordAudit(req, { action: 'delete', entityType: 'property', entityId: id, summary: `Xóa hồ sơ ID ${id}` });
-  res.json({ ok: true, data: { id, deleted: true } });
+  const { rows } = await pool.query('UPDATE properties SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL RETURNING id,code', [id]);
+  if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ đang hoạt động' } });
+  await recordAudit(req, { action: 'delete', entityType: 'property', entityId: id, summary: `Lưu trữ hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code, softDeleted: true } });
+  res.json({ ok: true, data: { id, code: rows[0].code, deleted: true, softDeleted: true } });
 }));
 
 module.exports = router;

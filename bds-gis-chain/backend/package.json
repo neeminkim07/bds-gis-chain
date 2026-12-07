@@ -7,10 +7,14 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "prestart": "node src/migrate.js",
+    "predev": "node src/migrate.js",
+    "migrate": "node src/migrate.js",
     "test": "node --test",
     "make-sample": "node scripts/make-sample-geojson.js",
     "import": "node scripts/import-geojson.js",
-    "check": "node scripts/check-data.js"
+    "check": "node scripts/check-data.js",
+    "blockchain:smoke": "node scripts/blockchain-smoke.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
