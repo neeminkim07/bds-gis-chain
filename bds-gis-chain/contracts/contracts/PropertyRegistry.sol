@@ -51,6 +51,15 @@ contract PropertyRegistry {
         return versions[keccak256(bytes(code))].length;
     }
 
+    function getLatest(string calldata code)
+        external view returns (bytes32 dataHash, uint256 version, uint64 timestamp, address registeredBy)
+    {
+        Version[] storage history = versions[keccak256(bytes(code))];
+        require(history.length > 0, "version not found");
+        Version storage item = history[history.length - 1];
+        return (item.dataHash, history.length, item.timestamp, item.registeredBy);
+    }
+
     function getVersion(string calldata code, uint256 version)
         external view returns (bytes32 dataHash, uint64 timestamp, address registeredBy)
     {

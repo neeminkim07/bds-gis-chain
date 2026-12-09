@@ -14,7 +14,8 @@
     "make-sample": "node scripts/make-sample-geojson.js",
     "import": "node scripts/import-geojson.js",
     "check": "node scripts/check-data.js",
-    "blockchain:smoke": "node scripts/blockchain-smoke.js"
+    "blockchain:smoke": "node scripts/blockchain-smoke.js",
+    "promote-first-admin": "node scripts/promote-first-admin.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

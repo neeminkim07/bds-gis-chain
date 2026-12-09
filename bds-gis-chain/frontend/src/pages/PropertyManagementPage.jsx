@@ -45,6 +45,30 @@ function fromApiProperty(property) {
   };
 }
 
+function PropertyThumbnail({ property }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!property.image_path) { setSrc(''); return undefined; }
+    const controller = new AbortController();
+    let objectUrl;
+    fetch(`/api/properties/${property.id}/attachments/image`, {
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    }).then((response) => {
+      if (!response.ok) throw new Error('Ảnh không sẵn sàng');
+      return response.blob();
+    }).then((blob) => {
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSrc(objectUrl);
+    }).catch(() => { if (!controller.signal.aborted) setSrc(''); });
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [property.id, property.image_path]);
+  return src
+    ? <img src={src} alt={`Ảnh ${property.code}`} className="h-32 w-full object-cover" />
+    : <div className="grid h-32 place-items-center bg-slate-50 text-xs text-slate-500">{property.image_path ? 'Không tải được ảnh' : 'Chưa có ảnh hồ sơ'}</div>;
+}
+
 async function loadApiProperties(signal) {
   const all = [];
   let page = 1;
@@ -89,9 +113,9 @@ function BoundaryEditor({ geometry, onChange }) {
     if (!mapNode.current || mapRef.current) return undefined;
     const map = L.map(mapNode.current, { zoomControl: false, preferCanvas: true }).setView([21.0285, 105.8542], 15);
     L.control.zoom({ position: 'topright' }).addTo(map);
-    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: 'Tiles &copy; Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors',
+      attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
     const layers = L.featureGroup().addTo(map);
     map.on('click', (event) => setPoints((current) => [...current, [event.latlng.lat, event.latlng.lng]]));
@@ -131,7 +155,7 @@ function BoundaryEditor({ geometry, onChange }) {
   </div>;
 }
 
-function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEdit, onCreate, onUpdate, onDelete }) {
+function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEdit, onCreate, onUpdate, onDelete, onUploadAttachment, onOpenAttachment }) {
   const [form, setForm] = useState(() => mode === 'edit'
     ? { ...property, area: String(property.area ?? ''), price: String(property.price ?? '') }
     : { code: '', owner_name: '', address: '', area: '', price: '', type: 'house', description: '', document_status: 'Chưa cung cấp' });
@@ -143,8 +167,20 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [areaBusy, setAreaBusy] = useState(false);
   const [areaNotice, setAreaNotice] = useState('');
+  const [areaComparison, setAreaComparison] = useState(null);
   const [boundaryChecks, setBoundaryChecks] = useState([]);
+  const [attachments, setAttachments] = useState({ image: null, document: null });
+  const [persistedProperty, setPersistedProperty] = useState(null);
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+
+  async function uploadSelectedAttachments(savedProperty) {
+    for (const kind of ['image', 'document']) {
+      const file = attachments[kind];
+      if (!file) continue;
+      await onUploadAttachment(savedProperty.id, kind, file);
+      setAttachments((current) => ({ ...current, [kind]: null }));
+    }
+  }
 
   async function calculateArea() {
     if (!geometry) {
@@ -155,11 +191,13 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
     setAreaNotice('Đang tính diện tích bằng PostGIS…');
     setFormError('');
     try {
-      const body = await propertyApi('/api/gis/area', { method: 'POST', body: JSON.stringify({ geometry }) });
-      const area = Number(body.data?.area_m2);
+      const enteredArea = form.area === '' ? null : Number(form.area);
+      const body = await propertyApi('/api/gis/area', { method: 'POST', body: JSON.stringify({ geometry, entered_area_m2: enteredArea }) });
+      const area = Number(body.data?.calculated_area_m2);
       if (!Number.isFinite(area) || area <= 0) throw new Error('PostGIS không trả về diện tích hợp lệ.');
-      setForm((current) => ({ ...current, area: String(area) }));
-      setAreaNotice(`Đã điền diện tích ${areaNumber.format(area)} m² từ PostGIS.`);
+      setAreaComparison(body.data);
+      if (enteredArea == null) setForm((current) => ({ ...current, area: String(area) }));
+      setAreaNotice(enteredArea == null ? `Đã điền diện tích ${areaNumber.format(area)} m² từ PostGIS.` : 'Đã tính xong diện tích và độ chênh.');
     } catch (error) {
       setAreaNotice(error.message || 'Không tính được diện tích từ PostGIS.');
     } finally {
@@ -169,6 +207,14 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
 
   async function submit(event) {
     event.preventDefault();
+    if (persistedProperty) {
+      setSaving(true);
+      setFormError('');
+      try { await uploadSelectedAttachments(persistedProperty); window.setTimeout(onClose, 700); }
+      catch (error) { setFormError(error.message || 'Tệp chưa tải được. Hãy thử lại.'); }
+      finally { setSaving(false); }
+      return;
+    }
     const code = mode === 'edit' ? property.code : form.code.trim() || `DEMO-${Date.now().toString().slice(-5)}`;
     if (mode === 'create' && existingCodes.includes(code)) {
       setFormError(`Mã ${code} đã tồn tại. Hãy chọn mã khác.`);
@@ -195,10 +241,11 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
       setBoundaryChecks(checks);
       const failures = checks.filter((check) => check.status === 'fail');
       if (failures.length) throw new Error(failures.map((check) => check.message).join(' '));
-      if (mode === 'edit') await onUpdate(property.code, nextProperty);
-      else await onCreate(nextProperty);
+      const savedProperty = mode === 'edit' ? await onUpdate(property.code, nextProperty) : await onCreate(nextProperty);
+      setPersistedProperty(savedProperty);
       setSaved(true);
-      window.setTimeout(onClose, 700);
+      await uploadSelectedAttachments(savedProperty);
+      if (savedProperty.blockchain?.status === 'confirmed') window.setTimeout(onClose, 700);
     } catch (error) {
       setFormError(error.message || 'Không lưu được hồ sơ vào database.');
     } finally {
@@ -243,14 +290,32 @@ function PropertyModal({ mode, property, existingCodes, canManage, onClose, onEd
             <label className="text-xs text-slate-400">Chủ hồ sơ<input name="owner_name" value={form.owner_name} onChange={update} required placeholder="Tên chủ hồ sơ" className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
             <label className="text-xs text-slate-400 sm:col-span-2">Địa chỉ<input name="address" value={form.address} onChange={update} required placeholder="Địa chỉ bất động sản" className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
             <label className="text-xs text-slate-400">Loại hình<select name="type" value={form.type} onChange={update} className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-300/50">{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-            <div><label className="text-xs text-slate-400">Diện tích (m²)<input name="area" value={form.area} onChange={update} type="number" min="0.1" step="0.01" placeholder="Để trống để backend tính" className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label><button type="button" disabled={areaBusy || !geometry} onClick={calculateArea} className="mt-2 rounded-md border border-indigo-200/15 px-2.5 py-1.5 text-[11px] text-indigo-100/80 hover:bg-indigo-200/[0.06] disabled:cursor-not-allowed disabled:opacity-40">{areaBusy ? 'Đang tính…' : 'Tính diện tích bằng PostGIS'}</button>{areaNotice && <p role="status" className={`mt-2 text-[11px] ${areaNotice.startsWith('Đã điền') ? 'text-emerald-200/80' : areaNotice.startsWith('Đang') ? 'text-slate-500' : 'text-rose-200/80'}`}>{areaNotice}</p>}</div>
+            <div><label className="text-xs text-slate-400">Diện tích nhập tay (m²)<input name="area" value={form.area} onChange={(event) => { update(event); setAreaComparison(null); }} type="number" min="0.1" step="0.01" placeholder="Để trống để backend tính" className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label><button type="button" disabled={areaBusy || !geometry} onClick={calculateArea} className="mt-2 rounded-md border border-indigo-200/15 px-2.5 py-1.5 text-[11px] text-indigo-100/80 hover:bg-indigo-200/[0.06] disabled:cursor-not-allowed disabled:opacity-40">{areaBusy ? 'Đang tính…' : 'Tính và so sánh bằng PostGIS'}</button>{areaNotice && <p role="status" className={`mt-2 text-[11px] ${areaNotice.startsWith('Đã điền') || areaNotice.startsWith('Đã tính') ? 'text-emerald-200/80' : areaNotice.startsWith('Đang') ? 'text-slate-500' : 'text-rose-200/80'}`}>{areaNotice}</p>}{areaComparison && <div className="mt-2 rounded-md border border-white/[0.08] bg-white/[0.03] p-2 text-[11px] text-slate-300"><p>Nhập tay: {areaComparison.entered_area_m2 == null ? 'chưa nhập' : `${areaNumber.format(areaComparison.entered_area_m2)} m²`}</p><p>PostGIS: {areaNumber.format(areaComparison.calculated_area_m2)} m²</p>{areaComparison.difference_m2 != null && <p>Chênh lệch: {areaNumber.format(areaComparison.difference_m2)} m²</p>}</div>}</div>
             <label className="text-xs text-slate-400 sm:col-span-2">Giá tham khảo (VND)<input name="price" value={form.price} onChange={update} type="number" min="0" step="1000000" placeholder="Để trống nếu chưa có" className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
             <label className="text-xs text-slate-400">Tình trạng giấy tờ<select name="document_status" value={form.document_status || 'Chưa cung cấp'} onChange={update} className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none"><option>Chưa cung cấp</option><option>Đã tiếp nhận</option><option>Cần bổ sung</option></select></label>
             <label className="text-xs text-slate-400 sm:col-span-2">Mô tả<textarea name="description" value={form.description || ''} onChange={update} rows="3" maxLength="1000" placeholder="Thông tin mô tả thêm về hồ sơ…" className="mt-2 w-full resize-y rounded-lg border border-white/10 bg-[#0b0e14] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
-            <BoundaryEditor key={`${mode}-${property?.code ?? 'new'}`} geometry={geometry} onChange={(nextGeometry) => { setGeometry(nextGeometry); setForm((current) => ({ ...current, area: '' })); setFormError(''); setAreaNotice(mode === 'edit' ? 'Ranh giới đã đổi; hãy tính lại diện tích trước khi lưu.' : 'Ranh giới đã đổi; có thể để backend tự tính diện tích khi tạo hồ sơ.'); }} />
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+              {['image', 'document'].map((kind) => {
+                const filename = property?.[kind === 'image' ? 'image_path' : 'doc_path'];
+                const selected = attachments[kind];
+                return <label key={kind} className="rounded-xl border border-white/[0.08] p-3 text-xs text-slate-400">
+                  {kind === 'image' ? 'Ảnh bất động sản' : 'Hồ sơ PDF'}
+                  <input type="file" accept={kind === 'image' ? 'image/jpeg,image/png,image/webp' : 'application/pdf'} disabled={Boolean(persistedProperty)} onChange={(event) => setAttachments((current) => ({ ...current, [kind]: event.target.files?.[0] || null }))} className="mt-2 block w-full text-[11px]" />
+                  {filename && <button type="button" onClick={async () => { try { await onOpenAttachment(property.id, kind); } catch (error) { setFormError(error.message || 'Không mở được tệp.'); } }} className="mt-2 text-emerald-200 underline">Mở tệp hiện tại</button>}
+                  {selected && <span className="mt-1 block truncate text-slate-500">Đã chọn: {selected.name}</span>}
+                  <span className="mt-1 block text-[10px] text-slate-600">{kind === 'image' ? 'PNG, JPEG, WebP · tối đa 10 MB' : 'PDF · tối đa 20 MB'}</span>
+                </label>;
+              })}
+            </div>
+            <BoundaryEditor key={`${mode}-${property?.code ?? 'new'}`} geometry={geometry} onChange={(nextGeometry) => { setGeometry(nextGeometry); setForm((current) => ({ ...current, area: '' })); setAreaComparison(null); setFormError(''); setAreaNotice(mode === 'edit' ? 'Ranh giới đã đổi; hãy tính lại diện tích trước khi lưu.' : 'Ranh giới đã đổi; có thể để backend tự tính diện tích khi tạo hồ sơ.'); }} />
             {boundaryChecks.length > 0 && <div className="grid gap-2 sm:col-span-2" aria-live="polite"><p className="text-xs font-semibold text-slate-700">Kết quả kiểm tra ranh giới</p>{boundaryChecks.map((check) => <div key={check.id} className={`rounded-lg border px-3 py-2 text-xs ${check.status === 'fail' ? 'border-rose-200 bg-rose-50 text-rose-800' : check.status === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-800' : check.status === 'unknown' ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}><strong>{check.status === 'fail' ? 'Không đạt' : check.status === 'warning' ? 'Cần xem lại' : check.status === 'unknown' ? 'Chưa kiểm tra' : 'Đạt'} · </strong>{check.message}</div>)}</div>}
+            {persistedProperty?.blockchain && <div role="status" className={`rounded-lg border p-3 text-xs leading-5 sm:col-span-2 ${persistedProperty.blockchain.status === 'confirmed' ? 'border-emerald-200/20 bg-emerald-200/[0.05] text-emerald-100' : 'border-amber-200/20 bg-amber-200/[0.05] text-amber-100'}`}>
+              {persistedProperty.blockchain.status === 'confirmed' ? `Đã lưu hồ sơ và ghi phiên bản ${persistedProperty.blockchain.version?.chain_version} lên blockchain.` : persistedProperty.blockchain.status === 'sync_required' ? 'Giao dịch đã lên chain; metadata PostgreSQL cần đồng bộ.' : 'Hồ sơ đã lưu; chưa ghi được lên blockchain.'}
+              {' '}<a className="font-semibold underline" href={`/verify?code=${encodeURIComponent(persistedProperty.code)}`}>{persistedProperty.blockchain.status === 'confirmed' ? 'Mở trang xác minh' : 'Thử ghi lại hoặc đồng bộ'}</a>
+            </div>}
             {formError && <p role="alert" className="text-xs text-rose-300 sm:col-span-2">{formError}</p>}
-            <div className="flex items-center justify-between gap-4 pt-2 sm:col-span-2"><p className="text-xs leading-5 text-slate-500">Lưu trực tiếp vào PostgreSQL/PostGIS.</p><button type="submit" disabled={saving} className="shrink-0 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200 disabled:opacity-50">{saving ? 'Đang lưu…' : saved ? (mode === 'edit' ? 'Đã cập nhật' : 'Đã thêm') : (mode === 'edit' ? 'Lưu thay đổi' : 'Thêm hồ sơ')}</button></div>
+            <div className="flex items-center justify-between gap-4 pt-2 sm:col-span-2"><p className="text-xs leading-5 text-slate-500">Lưu hồ sơ vào PostgreSQL/PostGIS; ảnh và PDF lưu riêng.</p><button type="submit" disabled={saving || Boolean(persistedProperty)} className="shrink-0 rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200 disabled:opacity-50">{saving ? 'Đang lưu…' : saved ? (mode === 'edit' ? 'Đã cập nhật' : 'Đã thêm') : (mode === 'edit' ? 'Lưu thay đổi' : 'Thêm hồ sơ')}</button></div>
+            {persistedProperty && (attachments.image || attachments.document) && <div className="flex items-center justify-between gap-3 sm:col-span-2"><p className="text-xs text-amber-200">Hồ sơ đã lưu. Tệp chưa tải hết.</p><button type="button" disabled={saving} onClick={async () => { setSaving(true); setFormError(''); try { await uploadSelectedAttachments(persistedProperty); onClose(); } catch (error) { setFormError(error.message || 'Tệp chưa tải được. Hãy thử lại.'); } finally { setSaving(false); } }} className="rounded-lg border border-amber-200/20 px-3 py-2 text-xs text-amber-100 disabled:opacity-50">Thử tải lại tệp</button></div>}
           </form>
         )}
       </section>
@@ -263,6 +328,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [operationError, setOperationError] = useState('');
+  const [operationNotice, setOperationNotice] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [chainDetail, setChainDetail] = useState(null);
   const [chainDetailError, setChainDetailError] = useState('');
@@ -282,6 +348,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   const [importFileName, setImportFileName] = useState('');
   const [importError, setImportError] = useState('');
   const [importNotice, setImportNotice] = useState('');
+  const [importWarning, setImportWarning] = useState(false);
   const [importing, setImporting] = useState(false);
   const currentUser = getCachedUser();
   const canManage = currentUser?.role === 'Admin';
@@ -351,9 +418,11 @@ export default function PropertyManagementPage({ detailCode = '' }) {
 
   async function addProperty(property) {
     setOperationError('');
+    setOperationNotice(null);
     try {
       const body = await propertyApi('/api/properties', { method: 'POST', body: JSON.stringify({ ...property, boundary: property.geometry, geometry: undefined }) });
       const saved = fromApiProperty(body.data);
+      setOperationNotice({ code: saved.code, blockchain: saved.blockchain });
       setProperties((current) => [saved, ...current.filter((item) => item.code !== saved.code)]);
       setPage(1);
       return saved;
@@ -367,9 +436,11 @@ export default function PropertyManagementPage({ detailCode = '' }) {
     const existing = properties.find((property) => property.code === code);
     if (!existing?.id) throw new Error('Không xác định được ID database của hồ sơ này. Hãy tải lại danh sách.');
     setOperationError('');
+    setOperationNotice(null);
     try {
       const body = await propertyApi(`/api/properties/${existing.id}`, { method: 'PUT', body: JSON.stringify({ ...updated, boundary: updated.geometry, geometry: undefined }) });
       const saved = fromApiProperty(body.data);
+      setOperationNotice({ code: saved.code, blockchain: saved.blockchain });
       setProperties((current) => current.map((property) => property.id === saved.id ? saved : property));
       setDialogProperty(saved);
       setReloadKey((key) => key + 1);
@@ -378,6 +449,37 @@ export default function PropertyManagementPage({ detailCode = '' }) {
       setOperationError(error.message || 'Không cập nhật được hồ sơ trong database.');
       throw error;
     }
+  }
+
+  async function uploadPropertyAttachment(id, kind, file) {
+    const token = getAuthToken();
+    const response = await fetch(`/api/properties/${id}/attachments/${kind}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type },
+      body: file,
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error?.message || 'Không tải được tệp.');
+    const field = kind === 'image' ? 'image_path' : 'doc_path';
+    setProperties((current) => current.map((item) => item.id === id ? { ...item, [field]: body.data.filename } : item));
+    setDialogProperty((current) => current?.id === id ? { ...current, [field]: body.data.filename } : current);
+    return body.data;
+  }
+
+  async function openPropertyAttachment(id, kind) {
+    const token = getAuthToken();
+    const response = await fetch(`/api/properties/${id}/attachments/${kind}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.error?.message || 'Không mở được tệp.');
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   async function deleteProperty(code) {
@@ -414,11 +516,19 @@ export default function PropertyManagementPage({ detailCode = '' }) {
   async function submitPropertyImport(event) {
     event.preventDefault();
     if (!canManage || !importFeatures.length) return;
-    setImporting(true); setImportError(''); setImportNotice('');
+    setImporting(true); setImportError(''); setImportNotice(''); setImportWarning(false);
     try {
       const propertiesToImport = importFeatures.map((feature) => ({ ...feature.properties, boundary: feature.geometry }));
       const result = await propertyApi('/api/properties/bulk', { method: 'POST', body: JSON.stringify({ properties: propertiesToImport }) });
-      setImportNotice(`Đã nhập ${result.data?.upserted ?? propertiesToImport.length} hồ sơ. Mã trùng được cập nhật trong một giao dịch.`);
+      const upserted = result.data?.upserted ?? propertiesToImport.length;
+      const blockchain = result.data?.blockchain;
+      const incomplete = blockchain && blockchain.confirmed < upserted;
+      const pendingCodes = blockchain?.results?.filter((item) => item.status !== 'confirmed').map((item) => item.code) || [];
+      const chainNotice = blockchain
+        ? ` Blockchain: ${blockchain.confirmed}/${upserted} đã xác nhận, ${blockchain.failed} lỗi, ${blockchain.syncRequired} cần đồng bộ${pendingCodes.length ? ` (${pendingCodes.slice(0, 5).join(', ')}${pendingCodes.length > 5 ? ', …' : ''})` : ''}.`
+        : '';
+      setImportWarning(Boolean(incomplete));
+      setImportNotice(`Đã nhập ${upserted} hồ sơ. Mã trùng được cập nhật trong một giao dịch.${chainNotice}`);
       setImportOpen(false); setImportFeatures([]); setImportFileName(''); setReloadKey((key) => key + 1);
     } catch (error) { setImportError(error.message || 'Không nhập được GeoJSON.'); }
     finally { setImporting(false); }
@@ -454,7 +564,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
     const chainLabels = { MATCH: 'Khớp với phiên bản đã ghi', MODIFIED: 'Đã thay đổi · cần ghi phiên bản mới', NOT_REGISTERED: 'Chưa ghi lên blockchain', NODE_OFFLINE: 'Node blockchain chưa kết nối', CONTRACT_NOT_READY: 'Contract chưa sẵn sàng', READ_ERROR: 'Không đọc được lịch sử blockchain' };
     const chainIntegrity = chainDetail?.integrity;
     const chainTone = chainIntegrity === 'MATCH' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : chainIntegrity === 'MODIFIED' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-600';
-    return <main className="min-h-screen bg-canvas text-slate-100"><div className="mx-auto max-w-5xl px-5 pb-10 pt-6 sm:px-8 lg:px-12"><MainNavigation /><a href="/properties" className="mt-6 inline-flex items-center gap-2 text-sm text-indigo-200 hover:text-white">← Quay lại danh sách hồ sơ</a>{property ? <><section className="mt-5 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Chi tiết hồ sơ · {typeLabels[property.type] || property.type}</p><h1 className="mt-2 text-2xl font-semibold text-white">{property.code}</h1><p className="mt-1 text-sm text-slate-400">{property.address || 'Chưa cập nhật địa chỉ'}</p></div><span className={`rounded-full border px-3 py-1.5 text-xs ${chainTone}`}>{chainDetail ? chainLabels[chainIntegrity] || 'Chưa có trạng thái' : chainDetailError ? 'Chưa xác minh được blockchain' : 'Đang kiểm tra blockchain…'}</span></section>{chainIntegrity === 'MODIFIED' && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Hồ sơ đã thay đổi kể từ lần ghi hash gần nhất. Hãy ghi phiên bản mới tại <a href={`/verify?code=${encodeURIComponent(property.code)}`} className="font-semibold underline">trang xác minh blockchain</a> để cập nhật dấu vân tay.</p>}{chainDetailError && <p role="status" className="mt-4 text-xs text-slate-500">{chainDetailError}</p>}<div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['Chủ hồ sơ', property.owner_name || 'Chưa cập nhật'], ['Loại hình', typeLabels[property.type] || property.type], ['Diện tích', `${areaNumber.format(property.area)} m²`], ['Giá tham khảo', formatPrice(property.price)], ['Tình trạng giấy tờ', property.document_status || 'Chưa cung cấp'], ['Tâm ranh giới ước tính', center ? `${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}` : 'Chưa có tọa độ']].map(([label, value]) => <article key={label} className="rounded-xl border border-white/[0.08] bg-panel p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1.5 text-sm text-slate-200">{value}</p></article>)}</div><section className="mt-3 rounded-xl border border-white/[0.08] bg-panel p-4"><h2 className="text-sm font-medium text-white">Mô tả hồ sơ</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">{property.description || 'Chưa có mô tả.'}</p></section><div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4"><p className="max-w-2xl text-xs leading-5 text-slate-400">Hash chỉ dùng để đối chiếu nội dung phiên bản, không xác nhận quyền sở hữu pháp lý.</p><div className="flex gap-2">{center && <a href={`/gis?property=${encodeURIComponent(property.code)}`} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-200 hover:bg-white/[0.04]">Xem trên bản đồ</a>}{canManage && <><button type="button" onClick={async () => { if (window.confirm(`Lưu trữ hồ sơ ${property.code}? Lịch sử hash blockchain sẽ được giữ nguyên.`)) { try { await deleteProperty(property.code); } catch (error) { window.alert(error.message || 'Không lưu trữ được hồ sơ.'); } } }} className="rounded-lg border border-amber-300/30 px-3 py-2.5 text-sm text-amber-800 hover:bg-amber-50">Lưu trữ</button><button type="button" onClick={() => { setDialogProperty(property); setDialogMode('edit'); }} className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Chỉnh sửa hồ sơ</button></>}</div></div></> : <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-8"><h1 className="text-xl font-medium text-white">Không tìm thấy hồ sơ</h1><p className="mt-2 text-sm text-slate-400">Mã hồ sơ này không có trong database.</p></section>}</div>{dialogMode === 'edit' && property && <PropertyModal key={`edit-${property.code}`} mode="edit" property={property} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => {}} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} />}</main>;
+    return <main className="min-h-screen bg-canvas text-slate-100"><div className="mx-auto max-w-5xl px-5 pb-10 pt-6 sm:px-8 lg:px-12"><MainNavigation /><a href="/properties" className="mt-6 inline-flex items-center gap-2 text-sm text-indigo-200 hover:text-white">← Quay lại danh sách hồ sơ</a>{property ? <><section className="mt-5 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-200/75">Chi tiết hồ sơ · {typeLabels[property.type] || property.type}</p><h1 className="mt-2 text-2xl font-semibold text-white">{property.code}</h1><p className="mt-1 text-sm text-slate-400">{property.address || 'Chưa cập nhật địa chỉ'}</p></div><span className={`rounded-full border px-3 py-1.5 text-xs ${chainTone}`}>{chainDetail ? chainLabels[chainIntegrity] || 'Chưa có trạng thái' : chainDetailError ? 'Chưa xác minh được blockchain' : 'Đang kiểm tra blockchain…'}</span></section>{chainIntegrity === 'MODIFIED' && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Hồ sơ đã thay đổi kể từ lần ghi hash gần nhất. Hãy ghi phiên bản mới tại <a href={`/verify?code=${encodeURIComponent(property.code)}`} className="font-semibold underline">trang xác minh blockchain</a> để cập nhật dấu vân tay.</p>}{chainDetailError && <p role="status" className="mt-4 text-xs text-slate-500">{chainDetailError}</p>}<div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['Chủ hồ sơ', property.owner_name || 'Chưa cập nhật'], ['Loại hình', typeLabels[property.type] || property.type], ['Diện tích', `${areaNumber.format(property.area)} m²`], ['Giá tham khảo', formatPrice(property.price)], ['Tình trạng giấy tờ', property.document_status || 'Chưa cung cấp'], ['Tâm ranh giới ước tính', center ? `${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}` : 'Chưa có tọa độ']].map(([label, value]) => <article key={label} className="rounded-xl border border-white/[0.08] bg-panel p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1.5 text-sm text-slate-200">{value}</p></article>)}</div><section className="mt-3 rounded-xl border border-white/[0.08] bg-panel p-4"><h2 className="text-sm font-medium text-white">Mô tả hồ sơ</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">{property.description || 'Chưa có mô tả.'}</p></section><div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4"><p className="max-w-2xl text-xs leading-5 text-amber-100/85">Hash chỉ dùng để đối chiếu nội dung phiên bản, không xác nhận quyền sở hữu pháp lý.</p><div className="flex gap-2">{center && <a href={`/gis?property=${encodeURIComponent(property.code)}`} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-200 hover:bg-white/[0.04]">Xem trên bản đồ</a>}{canManage && <><button type="button" onClick={async () => { if (window.confirm(`Lưu trữ hồ sơ ${property.code}? Lịch sử hash blockchain sẽ được giữ nguyên.`)) { try { await deleteProperty(property.code); } catch (error) { window.alert(error.message || 'Không lưu trữ được hồ sơ.'); } } }} className="rounded-lg border border-amber-300/30 px-3 py-2.5 text-sm text-amber-800 hover:bg-amber-50">Lưu trữ</button><button type="button" onClick={() => { setDialogProperty(property); setDialogMode('edit'); }} className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Chỉnh sửa hồ sơ</button></>}</div></div></> : <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel p-8"><h1 className="text-xl font-medium text-white">Không tìm thấy hồ sơ</h1><p className="mt-2 text-sm text-slate-400">Mã hồ sơ này không có trong database.</p></section>}</div>{dialogMode === 'edit' && property && <PropertyModal key={`edit-${property.code}`} mode="edit" property={property} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => {}} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} onUploadAttachment={uploadPropertyAttachment} onOpenAttachment={openPropertyAttachment} />}</main>;
   }
 
   return (
@@ -471,7 +581,11 @@ export default function PropertyManagementPage({ detailCode = '' }) {
         </section>
 
         {(pageError || operationError) && <p role="status" className="mt-4 rounded-lg border border-amber-200/15 bg-amber-200/[0.04] px-4 py-3 text-xs leading-5 text-amber-100/80">{pageError || operationError}</p>}
-        {importNotice && <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{importNotice}</p>}
+        {operationNotice && <p role="status" className={`mt-4 rounded-lg border px-4 py-3 text-xs leading-5 ${operationNotice.blockchain?.status === 'confirmed' ? 'border-emerald-200/20 bg-emerald-200/[0.05] text-emerald-100/90' : 'border-amber-200/20 bg-amber-200/[0.05] text-amber-100/90'}`}>
+          {operationNotice.blockchain?.status === 'confirmed' ? `Hồ sơ đã lưu và ghi phiên bản ${operationNotice.blockchain.version?.chain_version} lên blockchain.` : operationNotice.blockchain?.status === 'sync_required' ? 'Hồ sơ đã lưu; giao dịch đã lên chain nhưng metadata PostgreSQL cần đồng bộ.' : 'Hồ sơ đã lưu, nhưng chưa ghi được lên blockchain.'}
+          {' '}<a className="font-semibold underline" href={`/verify?code=${encodeURIComponent(operationNotice.code)}`}>{operationNotice.blockchain?.status === 'confirmed' ? 'Xem xác minh' : 'Thử lại hoặc đồng bộ'}</a>
+        </p>}
+        {importNotice && <p role="status" className={`mt-4 rounded-lg border px-4 py-3 text-sm ${importWarning ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>{importNotice}</p>}
 
         <p className="mt-4 text-xs text-slate-500"><strong className="font-semibold text-slate-300">{money.format(filtered.length)}</strong> hồ sơ phù hợp · Tổng diện tích {areaNumber.format(properties.reduce((sum, item) => sum + (Number(item.area) || 0), 0))} m²</p>
 
@@ -493,7 +607,7 @@ export default function PropertyManagementPage({ detailCode = '' }) {
                 <tbody>{visible.map((property) => { const documentStatus = property.document_status || 'Chưa cung cấp'; const statusStyle = documentStatus === 'Đã tiếp nhận' ? 'border-emerald-200/20 bg-emerald-200/[0.06] text-emerald-200' : documentStatus === 'Cần bổ sung' ? 'border-amber-200/20 bg-amber-200/[0.06] text-amber-200' : 'border-white/10 bg-white/[0.035] text-slate-400'; return <tr key={property.code} className="border-b border-white/[0.045] last:border-0 hover:bg-white/[0.02]"><td className="px-4 py-3"><div className="text-sm font-medium text-slate-200">{property.code}</div><div className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</div></td><td className="max-w-xs px-4 py-3 text-sm text-slate-300"><span className="line-clamp-2">{property.address || 'Chưa cập nhật'}</span></td><td className="px-4 py-3 text-sm text-slate-400">{property.owner_name || 'Chưa cập nhật'}</td><td className="px-4 py-3 text-right text-sm tabular-nums text-slate-300">{areaNumber.format(property.area)} m²</td><td className="px-4 py-3 text-right text-sm tabular-nums text-slate-300">{formatPrice(property.price)}</td><td className="px-4 py-3"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[10px] ${statusStyle}`}>{documentStatus}</span></td><td className="px-4 py-3"><a href={`/verify?code=${encodeURIComponent(property.code)}`} className="inline-flex whitespace-nowrap rounded-full border border-white/10 px-2 py-1 text-[10px] text-slate-400 hover:text-indigo-200">Xem trạng thái</a></td><td className="px-4 py-3 text-right"><a href={`/properties/${encodeURIComponent(property.code)}`} aria-label={`Xem ${property.code}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-indigo-200 hover:bg-indigo-300/10">Chi tiết <Icon name="arrow" className="h-3.5 w-3.5" /></a></td></tr>; })}</tbody>
               </table>
             </div>
-          ) : visible.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((property) => <article key={property.code} className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0b0e14]"><div className="grid h-32 place-items-center bg-slate-50 text-xs text-slate-500">Chưa có ảnh hồ sơ</div><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-white">{property.code}</h3><p className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</p></div><a href={`/verify?code=${encodeURIComponent(property.code)}`} className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-slate-400 hover:text-indigo-200">Xem blockchain</a></div><p className="mt-3 line-clamp-2 text-xs text-slate-400">{property.address || 'Chưa cập nhật'}</p><div className="mt-3 flex items-center justify-between text-xs"><span className="text-slate-400">{areaNumber.format(property.area)} m²</span><span className="text-slate-300">{formatPrice(property.price)}</span></div><a href={`/properties/${encodeURIComponent(property.code)}`} className="mt-4 block w-full rounded-lg border border-white/[0.09] px-3 py-2 text-center text-xs text-indigo-200 hover:bg-indigo-300/[0.08]">Xem chi tiết</a></div></article>)}</div> : <div className="px-5 py-16 text-center"><p className="text-sm text-slate-300">Không có hồ sơ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thử đổi bộ lọc hoặc xóa bộ lọc.</p></div>}
+          ) : visible.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((property) => <article key={property.code} className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0b0e14]"><PropertyThumbnail property={property} /><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-medium text-white">{property.code}</h3><p className="mt-1 text-xs text-slate-500">{typeLabels[property.type] || property.type}</p></div><a href={`/verify?code=${encodeURIComponent(property.code)}`} className="rounded-full border border-white/10 px-2 py-1 text-[10px] text-slate-400 hover:text-indigo-200">Xem blockchain</a></div><p className="mt-3 line-clamp-2 text-xs text-slate-400">{property.address || 'Chưa cập nhật'}</p><div className="mt-3 flex items-center justify-between text-xs"><span className="text-slate-400">{areaNumber.format(property.area)} m²</span><span className="text-slate-300">{formatPrice(property.price)}</span></div><a href={`/properties/${encodeURIComponent(property.code)}`} className="mt-4 block w-full rounded-lg border border-white/[0.09] px-3 py-2 text-center text-xs text-indigo-200 hover:bg-indigo-300/[0.08]">Xem chi tiết</a></div></article>)}</div> : <div className="px-5 py-16 text-center"><p className="text-sm text-slate-300">Không có hồ sơ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thử đổi bộ lọc hoặc xóa bộ lọc.</p></div>}
 
           <div className="flex flex-col gap-3 border-t border-white/[0.07] px-4 py-3.5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span>Trang {page} / {pageCount} · Mỗi trang {pageSize} hồ sơ</span>
@@ -502,8 +616,8 @@ export default function PropertyManagementPage({ detailCode = '' }) {
         </section>
       </div>
 
-      {dialogMode && (dialogMode === 'create' || dialogProperty) && <PropertyModal key={`${dialogMode}-${dialogProperty?.code ?? 'new'}`} mode={dialogMode} property={dialogProperty} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => setDialogMode('edit')} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} />}
-      {importOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" onMouseDown={(event) => event.target === event.currentTarget && setImportOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="import-title" className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><h2 id="import-title" className="text-lg font-semibold text-slate-950">Nhập hồ sơ từ GeoJSON</h2><p className="mt-1 text-xs leading-5 text-slate-500">Dữ liệu được kiểm tra toàn bộ và ghi trong một giao dịch. Tệp tối đa 10 MB, tối đa 500 hồ sơ.</p></div><button type="button" onClick={() => setImportOpen(false)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">Đóng</button></div><form onSubmit={submitPropertyImport}><label className="mt-5 block text-xs font-semibold text-slate-600">FeatureCollection<input type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={readPropertyFile} className="mt-2 w-full border border-slate-200 px-3 py-2.5 text-sm" /></label>{importFileName && !importError && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-700"><strong>{importFileName}</strong><br />{importFeatures.length} hồ sơ chờ nhập. Nếu mã đã tồn tại, hồ sơ tương ứng sẽ được cập nhật.</div>}{importError && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-800">{importError}</p>}<p className="mt-3 text-[11px] leading-5 text-slate-500">Mỗi feature cần `properties.code`, `address`, `type` và `geometry` Polygon/MultiPolygon WGS84. Có thể để trống diện tích nếu có ranh giới.</p><button type="submit" disabled={!importFeatures.length || importing} className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{importing ? 'Đang kiểm tra và nhập…' : `Nhập ${importFeatures.length || ''} hồ sơ`}</button></form></section></div>}
+      {dialogMode && (dialogMode === 'create' || dialogProperty) && <PropertyModal key={`${dialogMode}-${dialogProperty?.code ?? 'new'}`} mode={dialogMode} property={dialogProperty} existingCodes={properties.map((item) => item.code)} canManage={canManage} onClose={closeDialog} onEdit={() => setDialogMode('edit')} onCreate={addProperty} onUpdate={updateProperty} onDelete={deleteProperty} onUploadAttachment={uploadPropertyAttachment} onOpenAttachment={openPropertyAttachment} />}
+      {importOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" onMouseDown={(event) => event.target === event.currentTarget && setImportOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="import-title" className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><h2 id="import-title" className="text-lg font-semibold text-slate-950">Nhập hồ sơ từ GeoJSON</h2><p className="mt-1 text-xs leading-5 text-slate-500">GeoJSON được kiểm tra toàn bộ rồi ghi DB trong một giao dịch. Sau đó, mỗi hồ sơ được ghi phiên bản Blockchain riêng; lỗi chain không hủy dữ liệu đã nhập. Tệp tối đa 10 MB, tối đa 500 hồ sơ.</p></div><button type="button" onClick={() => setImportOpen(false)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">Đóng</button></div><form onSubmit={submitPropertyImport}><label className="mt-5 block text-xs font-semibold text-slate-600">FeatureCollection<input type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={readPropertyFile} className="mt-2 w-full border border-slate-200 px-3 py-2.5 text-sm" /></label>{importFileName && !importError && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-700"><strong>{importFileName}</strong><br />{importFeatures.length} hồ sơ chờ nhập. Nếu mã đã tồn tại, hồ sơ tương ứng sẽ được cập nhật.</div>}{importError && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-800">{importError}</p>}<p className="mt-3 text-[11px] leading-5 text-slate-500">Mỗi feature cần `properties.code`, `address`, `type` và `geometry` Polygon/MultiPolygon WGS84. Có thể để trống diện tích nếu có ranh giới.</p><button type="submit" disabled={!importFeatures.length || importing} className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{importing ? 'Đang kiểm tra, nhập và ghi Blockchain…' : `Nhập ${importFeatures.length || ''} hồ sơ`}</button></form></section></div>}
     </main>
   );
 }

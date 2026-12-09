@@ -7,6 +7,7 @@ catch { ({ ethers } = require('../../contracts/node_modules/ethers')); }
 
 const ABI = [
   'function registerVersion(string code, bytes32 dataHash) returns (uint256)',
+  'function getLatest(string code) view returns (bytes32 dataHash, uint256 version, uint64 timestamp, address registeredBy)',
   'function getHistoryCount(string code) view returns (uint256)',
   'function getVersion(string code, uint256 version) view returns (bytes32 dataHash, uint64 timestamp, address registeredBy)',
   'function writers(address account) view returns (bool)',

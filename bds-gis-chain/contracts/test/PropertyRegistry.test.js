@@ -11,13 +11,19 @@ describe('PropertyRegistry', function () {
 
   it('stores append-only versions and emits the registering account', async function () {
     const { registry, owner } = await deploy();
-    const hash = ethers.keccak256(ethers.toUtf8Bytes('property version one'));
-    await expect(registry.registerVersion('LOT-01', hash))
-      .to.emit(registry, 'VersionRegistered').withArgs('LOT-01', hash, 1, anyValue, owner.address);
-    expect(await registry.getHistoryCount('LOT-01')).to.equal(1);
-    const saved = await registry.getVersion('LOT-01', 1);
-    expect(saved.dataHash).to.equal(hash);
-    expect(saved.registeredBy).to.equal(owner.address);
+    const firstHash = ethers.keccak256(ethers.toUtf8Bytes('property version one'));
+    const secondHash = ethers.keccak256(ethers.toUtf8Bytes('property version two'));
+    await expect(registry.registerVersion('LOT-01', firstHash))
+      .to.emit(registry, 'VersionRegistered').withArgs('LOT-01', firstHash, 1, anyValue, owner.address);
+    await registry.registerVersion('LOT-01', secondHash);
+
+    expect(await registry.getHistoryCount('LOT-01')).to.equal(2);
+    expect((await registry.getVersion('LOT-01', 1)).dataHash).to.equal(firstHash);
+    expect((await registry.getVersion('LOT-01', 2)).dataHash).to.equal(secondHash);
+    const latest = await registry.getLatest('LOT-01');
+    expect(latest.dataHash).to.equal(secondHash);
+    expect(latest.version).to.equal(2);
+    expect(latest.registeredBy).to.equal(owner.address);
   });
 
   it('requires the owner to allow additional writers', async function () {
@@ -34,6 +40,7 @@ describe('PropertyRegistry', function () {
     await expect(registry.registerVersion('', ethers.ZeroHash)).to.be.revertedWith('invalid code');
     await expect(registry.registerVersion('LOT-03', ethers.ZeroHash)).to.be.revertedWith('empty hash');
     await expect(registry.getVersion('LOT-03', 1)).to.be.revertedWith('version not found');
+    await expect(registry.getLatest('LOT-03')).to.be.revertedWith('version not found');
   });
 });
 

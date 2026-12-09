@@ -141,21 +141,21 @@ const endpoints = [
   },
   {
     method: 'POST', path: '/api/properties', title: 'Tạo hồ sơ (Admin)', auth: true,
-    description: 'Tạo hồ sơ cùng polygon/multipolygon GeoJSON EPSG:4326. Backend chuẩn hóa boundary thành MultiPolygon và tính location.',
+    description: 'Tạo hồ sơ cùng polygon/multipolygon GeoJSON EPSG:4326. Backend chuẩn hóa geometry, lưu PostgreSQL rồi tự ghi hash lên chain; lỗi chain không hủy hồ sơ.',
     request: `{
   "code": "BDS-DEMO-01",
   "address": "Địa chỉ hồ sơ",
   "type": "house",
   "boundary": { "type": "Polygon", "coordinates": [[[105.8, 21.0], [105.81, 21.0], [105.81, 21.01], [105.8, 21.0]]] }
 }`,
-    response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01", "boundary": { "type": "MultiPolygon" } } }`,
+    response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01", "boundary": { "type": "MultiPolygon" }, "blockchain": { "status": "confirmed", "txHash": "0x…" } } }`,
     errors: '400 dữ liệu/geometry sai · 403 cần Admin · 409 mã hồ sơ đã tồn tại',
   },
   {
     method: 'PUT', path: '/api/properties/:id', title: 'Cập nhật hồ sơ (Admin)', auth: true,
-    description: 'Cập nhật hồ sơ theo ID số trong database. Body dùng cùng các trường tạo hồ sơ.',
+    description: 'Cập nhật hồ sơ theo ID số trong database. Body dùng cùng các trường tạo hồ sơ; backend tự đăng ký phiên bản hash sau khi lưu.',
     request: `{ "code": "BDS-DEMO-01", "address": "Địa chỉ mới", "type": "house", "area": 120, "boundary": { "type": "Polygon", "coordinates": [] } }`,
-    response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01" } }`,
+    response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01", "blockchain": { "status": "failed", "message": "Hồ sơ đã lưu; hãy thử ghi lại." } } }`,
     errors: '400 dữ liệu/geometry sai · 403 cần Admin · 404 không tìm thấy · 409 mã trùng',
   },
   {
@@ -163,6 +163,17 @@ const endpoints = [
     description: 'Ẩn hồ sơ khỏi tra cứu/bản đồ; dữ liệu và lịch sử xác minh được giữ lại.',
     response: `{ "ok": true, "data": { "id": 12, "code": "BDS-DEMO-01", "deleted": true, "softDeleted": true } }`,
     errors: '403 cần Admin · 404 không tìm thấy · 400 ID không hợp lệ',
+  },
+  {
+    method: 'PUT', path: '/api/properties/:id/attachments/:kind', title: 'Tải ảnh hoặc hồ sơ PDF (Admin)', auth: true,
+    description: 'Gửi raw file bytes. Ảnh JPEG/PNG/WebP tối đa 10 MB; PDF tối đa 20 MB. Máy chủ kiểm tra chữ ký tệp trước khi lưu.',
+    response: `{ "ok": true, "data": { "property_id": 12, "kind": "image", "filename": "<random>.png", "size": 1024 } }`,
+    errors: '400 loại/nội dung tệp sai · 401 token không hợp lệ · 403 cần Admin · 413 vượt dung lượng · 404 không tìm thấy hồ sơ',
+  },
+  {
+    method: 'GET', path: '/api/properties/:id/attachments/:kind', title: 'Mở ảnh hoặc hồ sơ đính kèm', auth: true,
+    description: 'User/Admin đọc tệp bằng token; endpoint chỉ mở file thuộc hồ sơ đang hoạt động.',
+    errors: '401 token không hợp lệ · 404 chưa có tệp hoặc file không còn trên máy chủ',
   },
   {
     method: 'POST', path: '/api/properties/bulk', title: 'Nhập/cập nhật tối đa 500 hồ sơ (Admin)', auth: true,
@@ -186,15 +197,15 @@ const endpoints = [
   },
   {
     method: 'POST', path: '/api/gis/area', title: 'Tính diện tích geometry', auth: true,
-    description: 'Tính diện tích polygon bằng PostGIS geography, đơn vị m².',
-    request: `{ "geometry": { "type": "Polygon", "coordinates": [[[105.8, 21.0], [105.81, 21.0], [105.81, 21.01], [105.8, 21.0]]] } }`,
-    response: `{ "ok": true, "data": { "area_m2": "12345.67" }, "units": { "area": "m2" } }`,
+    description: 'Tính diện tích polygon bằng PostGIS geography; có thể so sánh với diện tích nhập tay.',
+    request: `{ "geometry": { "type": "Polygon", "coordinates": [[[105.8, 21.0], [105.81, 21.0], [105.81, 21.01], [105.8, 21.0]]] }, "entered_area_m2": 12000 }`,
+    response: `{ "ok": true, "data": { "calculated_area_m2": 12345.67, "entered_area_m2": 12000, "difference_m2": 345.67 }, "units": { "area": "m2" } }`,
     errors: '400 geometry sai · 401 token không hợp lệ',
   },
   {
     method: 'GET', path: '/api/gis/statistics', title: 'Thống kê hồ sơ', auth: true,
-    description: 'Tổng số hồ sơ, diện tích, giá trung bình và phân bố theo loại hình.',
-    response: `{ "ok": true, "data": { "summary": { "total": 100 }, "by_type": [], "units": { "area": "m2", "price": "VND" } } }`,
+    description: 'Tổng số hồ sơ, phân bố theo loại và theo polygon trong lớp study_area.',
+    response: `{ "ok": true, "data": { "summary": { "total": 100 }, "by_type": [], "by_region": [{ "region_id": 1, "region_name": "Phường mẫu", "property_count": 20, "area_m2": "1200.00" }], "units": { "area": "m2", "price": "VND" } } }`,
     errors: '401 token không hợp lệ',
   },
 ];

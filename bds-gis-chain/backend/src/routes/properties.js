@@ -3,6 +3,7 @@ const pool = require('../db');
 const { requireRole } = require('../auth');
 const { recordAudit } = require('../audit');
 const { inspectBoundary } = require('./gis');
+const { registerPropertyVersion, registerPropertyVersions } = require('../propertyVersions');
 
 const router = express.Router();
 const TYPES = ['house', 'apartment', 'land', 'commercial'];
@@ -122,6 +123,7 @@ router.post('/bulk', requireRole('Admin'), asyncRoute(async (req, res) => {
     codes.add(property.code.toLowerCase());
   }
   const client = await pool.connect();
+  const savedProperties = [];
   try {
     await client.query('BEGIN');
     for (const property of validated) {
@@ -135,10 +137,22 @@ router.post('/bulk', requireRole('Admin'), asyncRoute(async (req, res) => {
       const upsert = await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() WHERE properties.deleted_at IS NULL RETURNING')}`,
       [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
       if (!upsert.rows[0]) throw badRequest(`Mã ${property.code} thuộc hồ sơ đã lưu trữ và không thể nhập lại.`);
+      savedProperties.push(upsert.rows[0]);
     }
     await client.query('COMMIT');
     await recordAudit(req, { action: 'bulk_upsert', entityType: 'property', entityId: null, summary: `Nhập/cập nhật ${validated.length} hồ sơ`, metadata: { count: validated.length } });
-    res.json({ ok: true, data: { upserted: validated.length } });
+    const versions = await registerPropertyVersions(savedProperties);
+    const blockchain = {
+      confirmed: versions.filter((item) => item.status === 'confirmed').length,
+      failed: versions.filter((item) => item.status === 'failed').length,
+      syncRequired: versions.filter((item) => item.status === 'sync_required').length,
+      results: versions.map(({ code, status, txHash, version, message }) => ({
+        code, status, ...(txHash ? { txHash } : {}),
+        ...(version?.chain_version ? { chainVersion: version.chain_version } : {}),
+        ...(message ? { message } : {}),
+      })),
+    };
+    res.json({ ok: true, data: { upserted: validated.length, blockchain } });
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -154,8 +168,9 @@ router.post('/', requireRole('Admin'), asyncRoute(async (req, res) => {
   }
   const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
   if (!rows[0]) return res.status(400).json({ ok: false, error: { code: 'INVALID_GEOMETRY', message: 'Ranh giới rỗng hoặc không tạo được polygon hợp lệ' } });
+  const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'create', entityType: 'property', entityId: rows[0].id, summary: `Tạo hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
-  res.status(201).json({ ok: true, data: rows[0] });
+  res.status(201).json({ ok: true, data: { ...rows[0], blockchain } });
 }));
 
 router.put('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
@@ -171,8 +186,9 @@ router.put('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
     location=CASE WHEN $8::jsonb IS NULL THEN location ELSE ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326) END,
     updated_at=now() WHERE id=$1 AND deleted_at IS NULL RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
+  const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'update', entityType: 'property', entityId: rows[0].id, summary: `Cập nhật hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
-  res.json({ ok: true, data: rows[0] });
+  res.json({ ok: true, data: { ...rows[0], blockchain } });
 }));
 
 router.delete('/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
