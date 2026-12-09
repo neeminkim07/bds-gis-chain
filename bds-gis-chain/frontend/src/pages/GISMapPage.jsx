@@ -10,6 +10,12 @@ const referenceStyle = { water: { color: '#1877bf', fillColor: '#42a5df' }, rest
 const referenceLabels = { water: 'Sông, hồ', restricted: 'Khu vực hạn chế', study_area: 'Khu nghiên cứu', road: 'Đường' };
 const areaFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const distanceFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const spatialSqlGuide = [
+  { title: 'Bán kính', sql: 'ST_DWithin(location::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography, $3)', explanation: 'Đo khoảng cách trên bề mặt Trái Đất theo mét; chỉ trả về điểm nằm trong bán kính.' },
+  { title: 'Giao polygon', sql: 'ST_Intersects(property.boundary, query.geom)', explanation: 'Kiểm tra hai hình học có giao nhau, kể cả chạm biên hay nằm chồng lên nhau.' },
+  { title: 'Diện tích', sql: 'ST_Area(polygon::geography)', explanation: 'Tính diện tích theo mét vuông trên ellipsoid; phù hợp dữ liệu kinh độ/vĩ độ EPSG:4326.' },
+  { title: 'Thống kê vùng', sql: 'ST_Covers(region.geom, property.location)', explanation: 'Gán điểm tâm hồ sơ vào polygon khu vực; Covers tính cả điểm nằm trên đường biên.' },
+];
 const vietnameseIslandLabels = [
   { name: 'Quần đảo Hoàng Sa', position: [16.5, 112.0] },
   { name: 'Quần đảo Trường Sa', position: [9.5, 114.0] },
@@ -99,6 +105,7 @@ function ArcGISMapPage() {
   const [intersectsError, setIntersectsError] = useState('');
   const [properties, setProperties] = useState([]);
   const [referenceLayers, setReferenceLayers] = useState([]);
+  const [statistics, setStatistics] = useState(null);
   const [hiddenReferenceLayers, setHiddenReferenceLayers] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
@@ -155,6 +162,14 @@ function ArcGISMapPage() {
     })();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    gisApi('/api/gis/statistics', controller.signal)
+      .then((body) => { if (!controller.signal.aborted) setStatistics(body.data); })
+      .catch(() => { if (!controller.signal.aborted) setStatistics(null); });
+    return () => controller.abort();
+  }, [reloadKey]);
 
   const features = useMemo(() => properties
     .filter((property) => property.geometry)
@@ -311,7 +326,9 @@ function ArcGISMapPage() {
           title.textContent = layer.name;
           popup.append(title);
           if (layer.is_synthetic) { const demo = document.createElement('div'); demo.textContent = 'DỮ LIỆU MÔ PHỎNG'; popup.append(demo); }
-          if (feature.properties?.name) { const label = document.createElement('div'); label.textContent = String(feature.properties.name); popup.append(label); }
+          const featureName = [feature.properties?.region_name, feature.properties?.name, feature.properties?.region_code]
+            .map((value) => value == null ? '' : String(value).trim()).find(Boolean);
+          if (featureName) { const label = document.createElement('div'); label.textContent = featureName; popup.append(label); }
           item.bindPopup(popup);
         },
       }).addTo(group);
@@ -322,14 +339,12 @@ function ArcGISMapPage() {
     const map = mapRef.current;
     if (!map) return undefined;
     basemapLayer.current?.remove();
-    const service = basemapMode === 'satellite' ? 'World_Imagery' : 'World_Topo_Map';
-    const attribution = basemapMode === 'satellite'
-      ? 'Tiles &copy; Esri'
-      : 'Tiles &copy; Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors';
-    basemapLayer.current = L.tileLayer(
-      `https://services.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`,
-      { maxZoom: 19, attribution },
-    ).addTo(map);
+    const satellite = basemapMode === 'satellite';
+    const url = satellite
+      ? 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+      : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const attribution = satellite ? 'Tiles &copy; Esri' : '&copy; OpenStreetMap contributors';
+    basemapLayer.current = L.tileLayer(url, { maxZoom: 19, attribution }).addTo(map);
     return () => basemapLayer.current?.remove();
   }, [basemapMode]);
 
@@ -473,6 +488,8 @@ function ArcGISMapPage() {
               <input value={query} onChange={(event) => { setQuery(event.target.value); setSelectedCode(''); }} placeholder="Tìm mã, địa chỉ, chủ hồ sơ..." className="mt-4 w-full rounded-lg border border-white/[0.09] bg-[#0b0e14] px-3 py-2.5 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-indigo-300/40" aria-label="Tìm thửa đất" />
               <select value={type} onChange={(event) => { setType(event.target.value); setSelectedCode(''); }} className="mt-2 w-full rounded-lg border border-white/[0.09] bg-[#0b0e14] px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-indigo-300/40" aria-label="Lọc loại bất động sản"><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
               <div className="mt-4 border-t border-white/[0.07] pt-3"><div className="flex items-center justify-between"><p className="text-xs font-semibold text-slate-700">Lớp tham chiếu</p>{getCachedUser()?.role === 'Admin' && <a href="/layers" className="text-[10px] font-semibold text-emerald-800">Quản lý</a>}</div>{referenceLayers.length ? <div className="mt-2 space-y-2">{referenceLayers.map((layer) => <label key={layer.id} className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={!hiddenReferenceLayers.has(layer.id)} onChange={() => setHiddenReferenceLayers((current) => { const next = new Set(current); if (next.has(layer.id)) next.delete(layer.id); else next.add(layer.id); return next; })} /><span className="h-2 w-2 rounded-full" style={{ background: referenceStyle[layer.layer_type]?.color }} /><span className="min-w-0 flex-1 truncate">{layer.name}</span>{layer.is_synthetic && <span className="text-[9px] font-bold text-amber-700">DEMO</span>}</label>)}</div> : <p className="mt-2 text-[10px] leading-4 text-slate-500">Chưa có lớp nước/đường/khu vực để đối chiếu. Nền bản đồ chỉ để xem.</p>}</div>
+              <div className="mt-4 border-t border-white/[0.07] pt-3"><h3 className="text-xs font-semibold text-slate-700">Thống kê theo khu vực</h3>{statistics?.by_region?.length ? <div className="mt-2 space-y-1.5">{statistics.by_region.map((region) => <div key={region.region_id} className="flex justify-between gap-2 text-[10px] text-slate-500"><span className="truncate">{region.region_name}</span><strong className="text-slate-700">{region.property_count} hồ sơ</strong></div>)}</div> : <p className="mt-2 text-[10px] leading-4 text-slate-500">Nạp polygon vùng vào lớp study_area; tên vùng lấy từ region_name, name hoặc region_code.</p>}</div>
+              <details className="mt-4 border-t border-white/[0.07] pt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-700">SQL và hàm PostGIS</summary><div className="mt-2 space-y-3">{spatialSqlGuide.map((item) => <div key={item.title}><strong className="text-[10px] text-slate-600">{item.title}</strong><code className="mt-1 block overflow-x-auto rounded bg-slate-50 p-2 font-mono text-[9px] text-slate-700">{item.sql}</code><p className="mt-1 text-[9px] leading-4 text-slate-500">{item.explanation}</p></div>)}</div></details>
             </div>
             <div className="max-h-[360px] divide-y divide-white/[0.05] overflow-y-auto lg:max-h-[calc(100vh-350px)]">
               {loading ? <div className="px-4 py-12 text-center text-sm text-slate-500">Đang tải ranh giới từ PostGIS…</div> : filtered.map((feature) => {

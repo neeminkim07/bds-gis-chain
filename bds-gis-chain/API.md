@@ -33,9 +33,13 @@ All property routes require a token. Writes require `Admin`.
 | POST | `/properties` | Create a property (Admin) |
 | POST | `/properties/bulk` | Upsert 1–500 properties atomically (Admin) |
 | PUT | `/properties/:id` | Update a property (Admin) |
+| PUT | `/properties/:id/attachments/image` or `/document` | Upload an image or PDF (Admin; raw request body) |
+| GET | `/properties/:id/attachments/image` or `/document` | Read an existing attachment (User or Admin) |
 | DELETE | `/properties/:id` | Delete a property (Admin) |
 
-List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `price_min`, `price_max`, `page`, and `limit` are optional. `limit` is 1–100. Create/update JSON uses `code`, `address`, `type`, optional `owner_name`, `area`, `price`, `description`, `document_status`, and GeoJSON `boundary`. Geometry must use Polygon/MultiPolygon in WGS84/EPSG:4326 with `[longitude, latitude]` coordinates. Bulk upsert validates the full array before one transaction; matching codes are updated and unrelated database rows are kept.
+List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `price_min`, `price_max`, `page`, and `limit` are optional. `limit` is 1–100. Create/update JSON uses `code`, `address`, `type`, optional `owner_name`, `area`, `price`, `description`, `document_status`, and GeoJSON `boundary`. Geometry must use Polygon/MultiPolygon in WGS84/EPSG:4326 with `[longitude, latitude]` coordinates. Bulk upsert validates the full array before one transaction; matching codes are updated and unrelated database rows are kept. After the database commit, the backend registers one chain version per imported property in order. A chain failure does not undo the import; the response includes per-code status and counts for confirmed, failed, and database-sync-required versions.
+
+Bulk response `data.blockchain` has `confirmed`, `failed`, and `syncRequired` counts plus a `results` array keyed by `code`. Each result includes its `status` and, when available, `txHash`, `chainVersion`, or an explanatory `message`.
 
 ## GIS
 
@@ -43,16 +47,22 @@ List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `pr
 |---|---|---|
 | GET | `/gis/radius?lon=...&lat=...&radius_m=...` | Find properties by radius |
 | POST | `/gis/intersects` | Find boundaries intersecting `{ "geometry": ... }` |
-| POST | `/gis/area` | Calculate square meters for `{ "geometry": ... }` |
-| GET | `/gis/statistics` | Summary and counts by property type |
+| POST | `/gis/area` | Calculate square meters and optional difference from `entered_area_m2` |
+| GET | `/gis/statistics` | Summary, counts by type, and counts by `study_area` feature |
 
-Radius and area values use meters and square meters. Spatial calculations use PostGIS geography for distance and area.
+Radius and area values use meters and square meters. Spatial calculations use PostGIS geography for distance and area. Regional counts use each feature in a `study_area` layer and assign a property by `ST_Covers(region.geom, property.location)`. Region labels use `region_name`, `name`, or `region_code` in that order. Points on a region boundary count as covered.
+
+`POST /gis/area` accepts optional `entered_area_m2` and returns `calculated_area_m2`, `entered_area_m2`, and signed `difference_m2` (`calculated - entered`).
 
 ## Import
 
 From `backend/`, run `npm run import -- [path/to/file.geojson]`. The importer validates the complete FeatureCollection before writing, accepts Polygon and MultiPolygon, and wraps all upserts in one transaction. Invalid input or a database error rolls back the whole import. The repeatable schema in `db/01_schema.sql` preserves existing rows and migrates existing Polygon boundaries to MultiPolygon in place.
 
 The property management page reads and writes property records through this API. GIS reference layers and the blockchain verification endpoints below use persisted backend data.
+
+## Attachments
+
+Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the raw file bytes, not JSON or multipart data. Set `Content-Type` to `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. Images are limited to 10 MB; PDFs to 20 MB. The backend checks file signatures, stores a randomized filename under `backend/uploads/`, and keeps only that filename in `image_path` or `doc_path`. Reads require a bearer token. Only Admin can upload; User and Admin can read.
 
 ## Reference layers and boundary validation
 
@@ -77,7 +87,7 @@ Import bodies contain `name`, `layer_type` (`water`, `restricted`, `study_area`,
 | POST | `/verify/sync/:id` | Restore latest on-chain version metadata to PostgreSQL when the transaction succeeded but the database write failed (Admin only) |
 | GET | `/audit?limit=50&action=...` | Read recent activity events (Admin only; up to 100) |
 
-The backend requires `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` (or a local deployment file), and `BLOCKCHAIN_PRIVATE_KEY` to write. The writer address must be granted permission in `PropertyRegistry`. The contract stores hashes only; property data remains in PostgreSQL. A matching hash proves only that the current normalized record matches a recorded fingerprint. It does not prove the underlying information or ownership is legally correct.
+The backend requires `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` (or a local deployment file), and `BLOCKCHAIN_PRIVATE_KEY` to write. The writer address must be granted permission in `PropertyRegistry`. Creating or editing one property automatically attempts to register its hash. The property remains saved if the node or transaction fails; the response includes a blockchain status, and the Verify page can retry or sync metadata. The contract stores hashes only; property data remains in PostgreSQL. A matching hash proves only that the current normalized record matches a recorded fingerprint. It does not prove the underlying information or ownership is legally correct.
 
 `property_versions.version` is the local database sequence; `chain_version` records the independent version number emitted by the contract. This preserves PostgreSQL history if the two sequences diverge after an interrupted transaction.
 

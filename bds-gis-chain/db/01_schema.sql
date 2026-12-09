@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS properties (
 
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS document_status VARCHAR(50) NOT NULL DEFAULT 'Chưa cung cấp';
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS image_path VARCHAR(255);
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS doc_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
 -- Upgrade a previously created Polygon column in place. Rows are preserved.

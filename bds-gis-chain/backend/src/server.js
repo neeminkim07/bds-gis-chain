@@ -5,6 +5,7 @@ const path = require('path');
 const pool = require('./db');
 const authRoutes = require('./routes/auth');
 const propertyRoutes = require('./routes/properties');
+const attachmentRoutes = require('./routes/attachments');
 const gisRoutes = require('./routes/gis');
 const userRoutes = require('./routes/users');
 const verifyRoutes = require('./routes/verify');
@@ -37,6 +38,7 @@ app.get('/api/health', async (req, res) => {
 // Keep health checks public; protect all other current and future API routes.
 app.use('/api', requireAuth);
 app.use('/api/users', userRoutes);
+app.use('/api/properties', attachmentRoutes);
 app.use('/api/properties', propertyRoutes);
 app.use('/api/gis', gisRoutes);
 app.use('/api/verify', verifyRoutes);
@@ -68,9 +70,10 @@ app.use((err, _req, res, _next) => {
     const message = 'Mã hồ sơ hoặc thông tin tài khoản đã tồn tại';
     return res.status(409).json({ ok: false, message, error: { code: 'CONFLICT', message } });
   }
-  if (err.status === 400 || ['23514', '22P02', '22003', 'XX000', '23001'].includes(err.code)) {
-    const message = err.status === 400 ? err.message : 'Dữ liệu không hợp lệ theo quy tắc hoặc hình học PostGIS';
-    return res.status(400).json({ ok: false, message, error: { code: err.code || 'INVALID_DATA', message } });
+  if ([400, 404, 413].includes(err.status) || ['23514', '22P02', '22003', 'XX000', '23001'].includes(err.code)) {
+    const status = [400, 404, 413].includes(err.status) ? err.status : 400;
+    const message = [400, 404, 413].includes(err.status) ? err.message : 'Dữ liệu không hợp lệ theo quy tắc hoặc hình học PostGIS';
+    return res.status(status).json({ ok: false, message, error: { code: err.code || 'INVALID_DATA', message } });
   }
   const configured = err.code === 'CONFIG_ERROR';
   if (!configured) console.error('API request failed:', err.code || err.message || 'unknown error');

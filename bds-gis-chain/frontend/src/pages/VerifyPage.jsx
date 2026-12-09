@@ -68,6 +68,14 @@ export default function VerifyPage() {
     return () => controller.abort();
   }, [selectedCode, reloadKey]);
 
+  useEffect(() => {
+    const latest = detail?.blockchain?.latest;
+    const persisted = latest && detail.database?.history?.some((item) =>
+      Number(item.chain_version) === Number(latest.version) && item.data_hash?.trim().toLowerCase() === latest.dataHash,
+    );
+    setNeedsSync(Boolean(latest && detail.currentHash === latest.dataHash && !persisted));
+  }, [detail]);
+
   const filtered = useMemo(() => items.filter((item) => `${item.code} ${item.address || ''}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))), [items, query]);
 
   async function register() {

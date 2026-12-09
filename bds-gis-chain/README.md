@@ -2,6 +2,28 @@
 
 Backend hiện dùng Express, PostgreSQL/PostGIS (`pg`) và JWT bearer token. Mật khẩu được băm bằng Node.js `crypto.scrypt`; role được lưu trong bảng `users` với hai giá trị `Admin`/`User`.
 
+## Chạy dự án đã cài
+
+Mở hai PowerShell riêng. Trước tiên xác nhận PostgreSQL/PostGIS đang chạy trong Docker Desktop. Backend có thể kiểm tra kết nối tại `http://localhost:4000/api/health`.
+
+Terminal 1 — backend:
+
+```powershell
+cd backend
+npm run dev
+```
+
+Terminal 2 — frontend:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Mở `http://localhost:5173`. Nếu vừa clone dự án và chưa có `node_modules`, chạy `npm install` một lần trong từng thư mục `backend/`, `frontend/` và `contracts/`.
+
+Nếu database/container hiện có đang chạy và chứa dữ liệu cần giữ, không chạy lệnh sao chép `.env`, `docker compose down` hoặc lệnh xóa volume. Không cần chạy lại Compose chỉ để khởi động backend/frontend.
+
 ## Chạy giao diện
 
 Trong lúc phát triển, chạy frontend bằng Vite ở cổng `5173` và backend ở cổng `4000`. Mở giao diện tại `http://localhost:5173`; các đường dẫn như `/api-docs`, `/gis` và `/properties/:code` là route của frontend, không phải endpoint API.
@@ -16,22 +38,28 @@ npm run dev
 
 ## Cấu hình môi trường và database
 
-Các tệp `.env` chứa mật khẩu/khóa riêng và đã được Git bỏ qua. Tạo root `.env` từ `.env.example`, rồi thay mật khẩu mẫu bằng chuỗi ngẫu nhiên mới. Trong `backend/.env`, đặt `DATABASE_URL` dùng cùng user, password và database với root `.env`; không đưa hai tệp `.env` vào bản nộp.
+Các tệp `.env` chứa mật khẩu/khóa riêng và đã được Git bỏ qua. Root `.env` cung cấp biến cho Docker Compose; `backend/.env` cung cấp `DATABASE_URL`, `JWT_SECRET` và cấu hình Blockchain cho backend. Không đưa hai tệp `.env` vào Git.
+
+### Cài mới, chưa có `.env` hoặc database cần giữ
 
 ```powershell
-Copy-Item .env.example .env
-Copy-Item backend/.env.example backend/.env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-`docker compose up -d` khởi chạy PostgreSQL/PostGIS với thông tin lấy từ root `.env`. Nếu volume database cũ đã được khởi tạo bằng mật khẩu khác, đổi mật khẩu role trong database trước khi cập nhật `.env`; Docker không tự đổi mật khẩu trên volume cũ.
+Thay mật khẩu mẫu trong root `.env`; đặt `backend/.env` → `DATABASE_URL` cùng user, password và database, ví dụ `postgres://bds_gis:<password>@localhost:5431/bds_gis`. Tạo một giá trị ngẫu nhiên khác cho `JWT_SECRET` (ít nhất 32 ký tự) trong `backend/.env`.
+
+Chạy `docker compose up -d` **chỉ với cấu hình root `.env` đã kiểm tra** để tạo/chạy PostgreSQL/PostGIS. Docker không tự đổi mật khẩu role trên volume cũ khi `.env` thay đổi. Nếu đang dùng volume có sẵn, giữ cấu hình đúng với database đó; không chép đè `.env` để thử mật khẩu.
+
+### Đang dùng database/container có sẵn
+
+Giữ nguyên cả hai `.env`; xác nhận `backend/.env` → `DATABASE_URL` kết nối được tới database đang chạy. Không chạy `docker compose down`, không xóa volume. Nếu backend báo `28P01`, đó là thông tin đăng nhập PostgreSQL không khớp; cần khôi phục đúng credential hiện tại, không tạo lại database.
 
 ## Khởi chạy backend
 
 ```powershell
 cd backend
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-# Dán secret vừa tạo vào JWT_SECRET trong backend/.env.
 npm install
 npm run dev
 ```
@@ -40,19 +68,15 @@ npm run dev
 
 `JWT_SECRET` cần là chuỗi ngẫu nhiên ít nhất 32 ký tự. Backend luôn đọc file `backend/.env` theo đường dẫn của mã nguồn, kể cả khi tiến trình được khởi chạy từ thư mục gốc; biến môi trường của hệ thống được ưu tiên nếu đã đặt. Không dùng giá trị placeholder trong môi trường chia sẻ.
 
-PostgreSQL được Compose mở ở `localhost:5431`:
-
-```powershell
-docker compose up -d
-```
-
-Schema tự chạy khi tạo volume lần đầu. Với database/volume đã tồn tại, áp dụng `db/01_schema.sql` để thêm bảng/cột còn thiếu mà không xóa dữ liệu. Migration khởi động backend thêm cột lưu trữ cho hồ sơ hiện có. Hồ sơ lưu trữ bị ẩn khỏi danh sách, bản đồ, thống kê và xác minh hiện hành; phiên bản PostgreSQL và lịch sử blockchain được giữ nguyên. Mã hồ sơ đã lưu trữ không thể dùng để nhập hồ sơ khác.
+Compose mở PostgreSQL tại `localhost:5431`. Schema tự chạy khi tạo volume lần đầu. Với database/volume đã tồn tại, migration khởi động backend tự bổ sung cột lưu trữ; nếu cần bổ sung bảng/cột GIS khác, áp dụng `db/01_schema.sql` theo hướng dẫn trong file. Không xóa volume. Hồ sơ lưu trữ bị ẩn khỏi danh sách, bản đồ, thống kê và xác minh hiện hành; mã đã lưu trữ không thể dùng để nhập hồ sơ khác.
 
 ## API xác thực
 
 ### Đăng ký
 
 `POST /api/auth/register` là public. Tương thích form hiện tại với `username` và `password`; có thể gửi thêm `email`. Username được chuẩn hóa chữ thường và duy nhất không phân biệt hoa/thường. Nếu có email, API chuẩn hóa chữ thường, kiểm tra định dạng và bảo đảm duy nhất. Email tùy chọn để giữ tương thích schema và client hiện tại chỉ gửi username. Mọi tài khoản đăng ký mới luôn có role `User`; trường `role` trong request bị bỏ qua.
+
+Để cấp Admin đầu tiên, đăng ký một tài khoản User rồi chạy `npm run promote-first-admin -- <username>` trong `backend/`. Script chỉ nâng User đang hoạt động khi chưa có Admin hoạt động; nếu đã có Admin, script từ chối. Nó dùng cấu hình kết nối DB hiện tại và không tạo hoặc đổi mật khẩu.
 
 ```json
 {
@@ -119,14 +143,65 @@ Lỗi API dùng dạng `{ "ok": false, "error": { "code": "...", "message": "...
 
 Admin có thể mở **Lớp dữ liệu GIS** để nhập GeoJSON cho vùng nước, khu vực hạn chế, đường và khu vực nghiên cứu. Mỗi lớp yêu cầu khai báo nguồn và có thể được gắn nhãn mô phỏng. Các lớp được lưu trong PostGIS và bật/tắt trên bản đồ. Khi tạo/sửa lô, hệ thống kiểm tra geometry, chồng lấn và giao cắt với các lớp đã nạp. Nếu chưa nạp lớp sông/nước, kết quả ghi rõ chưa thể kiểm tra; ảnh nền bản đồ không được xem là dữ liệu địa chính.
 
+Ranh giới hành chính Hà Nội sau sắp xếp năm 2025 nằm tại `data/hanoi_wards_2025.geojson` (126 xã/phường). Khi DB kết nối và có Admin, nhập tệp ở trang **Lớp dữ liệu GIS** với loại `study_area`, tên lớp `Hà Nội — xã/phường 2025`, nguồn `tinhthanhpho.com; wards-01; CC BY 4.0; phiên bản 2026.10.8`. Chi tiết nguồn, giấy phép và giới hạn dữ liệu xem tại [`data/README.md`](data/README.md). Lớp này dùng để thống kê hồ sơ theo xã/phường, không thể hiện thửa đất.
+
 Áp dụng `db/01_schema.sql` sau khi cập nhật. Với database đã có dữ liệu, script dùng `CREATE TABLE IF NOT EXISTS` để bổ sung bảng lớp tham chiếu và giữ nguyên các bảng hiện tại.
 
 ## Blockchain local
 
-Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Cài dependencies ở `contracts/`, mở node `npm run node`, rồi deploy ở cửa sổ khác bằng `npm run deploy:local`. Deployment lưu địa chỉ vào `contracts/deployed-address.json`. Backend đọc `BLOCKCHAIN_RPC_URL`, `CONTRACT_ADDRESS` và `BLOCKCHAIN_PRIVATE_KEY` từ `backend/.env`. Dùng khóa của một tài khoản Hardhat local; không dùng khóa phát triển công khai này trên testnet/mainnet. Chủ contract đã có quyền writer; nếu dùng khóa khác, chạy `npm run grant-writer:local` (script tự đọc khóa backend và cấp quyền).
+Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Chạy ở hai PowerShell riêng:
+
+```powershell
+cd contracts
+npm install
+npm run node
+```
+
+Giữ node chạy. Ở terminal thứ hai:
+
+```powershell
+cd contracts
+npm run deploy:local
+```
+
+Lệnh deploy in ra địa chỉ `PropertyRegistry` và lưu vào `contracts/deployed-address.json`. Trong `backend/.env`:
+
+- `BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545`
+- `CONTRACT_ADDRESS` là địa chỉ **PropertyRegistry sau deploy**, không phải địa chỉ Account #0. Có thể để trống để backend đọc `deployed-address.json`.
+- `BLOCKCHAIN_PRIVATE_KEY` là khóa ví backend dùng để ký giao dịch. Với Hardhat local, Account #0 deploy contract và được quyền writer sẵn. Chỉ dùng khóa tài khoản thử nghiệm local; không dùng trên mạng công khai.
+
+Khởi động lại backend sau khi đổi các biến này. Nếu dùng khóa account khác với chủ contract, cấp quyền từ thư mục `contracts/` bằng `npm run grant-writer:local`.
+
+Hardhat node local lưu trạng thái trong bộ nhớ. Khi dừng/khởi động lại node, lịch sử chain và contract trên node đó mất; cần deploy lại và ghi lại phiên bản muốn kiểm tra. PostgreSQL là database riêng, không bị xóa khi node Hardhat dừng.
 
 Sau khi node và contract hoạt động, chạy `npm run blockchain:smoke` trong `backend/`. Lệnh ghi một hash kiểm tra có mã `SMOKE-*`, đọc lại lịch sử on-chain để so hash và in transaction hash. Dữ liệu kiểm tra chỉ nằm trên node local và mất khi node được reset.
 
 Không có private key mặc định trong backend. Contract chỉ lưu hash SHA-256, không lưu hồ sơ hoặc dữ liệu cá nhân. Xác minh chỉ phát hiện khác biệt so với hash đã ghi; không xác nhận quyền sở hữu hoặc tính pháp lý.
 
-Chạy `npm test` từ `backend/` để kiểm tra tính ổn định của hash; chạy `npm test` từ `contracts/` để kiểm tra quyền ghi và phiên bản contract. Các kiểm tra database/PostGIS cần database thật đang chạy.
+API tạo/sửa một hồ sơ tự đăng ký phiên bản hash. Nếu chain lỗi, hồ sơ PostgreSQL vẫn được lưu và response báo trạng thái chưa ghi; vào trang **Xác minh** để thử lại hoặc đồng bộ metadata. Upload ảnh chấp nhận JPEG/PNG/WebP tối đa 10 MB; tài liệu chấp nhận PDF tối đa 20 MB. Tệp lưu trong `backend/uploads/`, không được commit vào Git.
+
+API nhập nhiều hồ sơ (`POST /api/properties/bulk`) kiểm tra toàn bộ GeoJSON rồi ghi DB trong một giao dịch. Sau khi commit, backend đăng ký lần lượt một phiên bản Blockchain cho mỗi hồ sơ. Nếu node hoặc giao dịch lỗi, dữ liệu DB vẫn được giữ; response và giao diện nêu mã hồ sơ cần thử lại hoặc đồng bộ metadata.
+
+Trên bản đồ, thống kê vùng dùng polygon trong lớp `study_area`; thuộc tính `region_name`, `name` hoặc `region_code` đặt tên vùng. Điểm hồ sơ được gán vùng bằng `ST_Covers`, tính cả điểm nằm trên biên.
+
+## Kiểm tra trước khi demo
+
+Chạy từng lệnh trong đúng thư mục:
+
+```powershell
+cd backend
+npm test
+npm run check
+```
+
+```powershell
+cd contracts
+npm test
+```
+
+```powershell
+cd frontend
+npm run build
+```
+
+`npm run check` và các test tích hợp PostGIS cần database thật đang chạy; một ca tích hợp có thể bị bỏ qua nếu chưa cấu hình `POSTGIS_TEST_URL`. Nếu bỏ qua, ghi rõ là `Skipped` thay vì tính là đạt. Smoke test Blockchain: `npm run blockchain:smoke` từ `backend/`, khi Hardhat node, contract và writer đều sẵn sàng. Ghi kết quả thực tế và các ca kiểm thử giao diện trong [TEST_CASES.md](TEST_CASES.md).
