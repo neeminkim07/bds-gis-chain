@@ -12,6 +12,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
 import ReferenceLayersPage from './pages/ReferenceLayersPage.jsx';
 import AuditPage from './pages/AuditPage.jsx';
+import PersonalPropertiesPage from './pages/PersonalPropertiesPage.jsx';
 import { getCachedUser } from './lib/authSession.js';
 
 const destinations = [
@@ -89,7 +90,7 @@ function LandingPage() {
     <main className="relative min-h-screen overflow-hidden bg-canvas text-slate-900">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_50%_-15%,rgba(88,130,89,0.15),transparent_64%)]" />
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-8 pt-4 sm:px-7 lg:px-10">
-        <MainNavigation mode="landing" rightSlot={<span className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />Hệ thống quản lý hồ sơ</span>} />
+        <MainNavigation mode="landing" rightSlot={<span className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-[#34483d] sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />Hệ thống quản lý hồ sơ</span>} />
 
         <section className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-[1fr_0.85fr] lg:py-16">
           <div className="max-w-2xl">
@@ -155,7 +156,11 @@ function ComingSoon({ path }) {
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  if (path === '/gis') return <GISMapPage />;
+  if (path === '/' || path === '/gis') return <GISMapPage />;
+  if (path === '/my-properties') return <PersonalPropertiesPage kind="mine" />;
+  if (path === '/saved') return <PersonalPropertiesPage kind="saved" />;
+  if (path === '/recent') return <PersonalPropertiesPage kind="recent" />;
+  if (['/terms', '/privacy', '/help', '/contact'].includes(path)) return <main className="grid min-h-screen place-items-center bg-[#f4f6f4] px-5 text-[#17251f]"><section className="max-w-lg text-center"><h1 className="text-2xl font-semibold">Trang đang cập nhật</h1><p className="mt-3 text-sm text-[#66776d]">Nội dung này đang được chuẩn bị.</p><a href="/" className="mt-6 inline-block rounded-md bg-[#086b52] px-4 py-2.5 text-sm font-semibold text-white">Quay lại bản đồ</a></section></main>;
   if (path === '/properties') return <PropertyManagementPage />;
   if (path.startsWith('/properties/')) {
     const detailCode = decodeURIComponent(path.slice('/properties/'.length));
@@ -171,5 +176,5 @@ export default function App() {
   if (path === '/users') return <UsersPage />;
   if (path === '/layers') return <ReferenceLayersPage />;
   if (path === '/audit') return <AuditPage />;
-  return path === '/' ? <LandingPage /> : <ComingSoon path={path} />;
+  return <ComingSoon path={path} />;
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import MainNavigation from '../components/MainNavigation.jsx';
+import AccountMenu from '../components/AccountMenu.jsx';
 import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
@@ -57,13 +57,12 @@ function featureCenter(feature) {
 
 async function gisApi(path, signal, options = {}) {
   const token = getAuthToken();
-  if (!token) throw new Error('Vui lòng đăng nhập để xem bản đồ và dữ liệu hồ sơ.');
   const response = await fetch(path, {
     ...options,
     signal,
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
@@ -84,6 +83,7 @@ export default function GISMapPage() {
 function ArcGISMapPage() {
   const mapNode = useRef(null);
   const mapRef = useRef(null);
+  const searchMarker = useRef(null);
   const layerGroup = useRef(null);
   const analysisGroup = useRef(null);
   const referenceGroup = useRef(null);
@@ -91,6 +91,12 @@ function ArcGISMapPage() {
   const [basemapMode, setBasemapMode] = useState('default');
   const [type, setType] = useState('all');
   const [query, setQuery] = useState('');
+  const [addressSearch, setAddressSearch] = useState('');
+  const [searchingAddress, setSearchingAddress] = useState(false);
+  const [addressError, setAddressError] = useState('');
+  const [region, setRegion] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [selectedCode, setSelectedCode] = useState(() => new URLSearchParams(window.location.search).get('property') || '');
   const [radiusKm, setRadiusKm] = useState(2);
   const [analysisMode, setAnalysisMode] = useState(false);
@@ -126,6 +132,7 @@ function ArcGISMapPage() {
         let pages = 1;
         do {
           const params = new URLSearchParams({ page: String(page), limit: '100' });
+          if (region) params.set('region', region);
           const body = await gisApi(`/api/properties?${params}`, controller.signal);
           all.push(...(Array.isArray(body.data) ? body.data : []));
           pages = Number(body.pagination?.pages) || 1;
@@ -144,7 +151,7 @@ function ArcGISMapPage() {
       }
     })();
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [reloadKey, region]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,7 +191,34 @@ function ArcGISMapPage() {
       : intersectsPolygon ? intersectsMatches === null || intersectsMatches.has(p.code) : true;
     return matchesType && matchesSpatial && searchable.includes(query.trim().toLocaleLowerCase('vi'));
   }), [features, type, query, analysisCenter, radiusMatches, intersectsPolygon, intersectsMatches]);
-  const selectedFeature = filtered.find((feature) => feature.properties.code === selectedCode);
+  const selectedFeature = features.find((feature) => feature.properties.code === selectedCode);
+
+  const regionOptions = useMemo(() => {
+    const options = new Map();
+    referenceLayers.filter((layer) => layer.layer_type === 'study_area').forEach((layer) => layer.collection?.features?.forEach((feature) => {
+      const props = feature.properties || {};
+      const value = String(props.code || props.region_code || props.name || props.region_name || '').trim();
+      const label = String(props.name || props.region_name || value).trim();
+      if (value) options.set(value, label);
+    }));
+    return [...options.entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+  }, [referenceLayers]);
+
+  async function submitAddress(event) {
+    event.preventDefault();
+    if (!addressSearch.trim()) return;
+    setSearchingAddress(true);
+    setAddressError('');
+    try {
+      const body = await gisApi(`/api/geocode?q=${encodeURIComponent(addressSearch.trim())}`);
+      if (!body.data) { setAddressError('Không tìm thấy địa chỉ. Thử ghi thêm quận, huyện hoặc thành phố.'); return; }
+      const point = [body.data.lat, body.data.lon];
+      mapRef.current?.flyTo(point, 16, { duration: 0.7 });
+      searchMarker.current?.remove();
+      searchMarker.current = L.marker(point).addTo(mapRef.current).bindPopup(body.data.display_name).openPopup();
+    } catch (error) { setAddressError(error.message || 'Không thể tìm địa chỉ lúc này.'); }
+    finally { setSearchingAddress(false); }
+  }
 
   useEffect(() => {
     if (!analysisCenter) {
@@ -319,8 +353,10 @@ function ArcGISMapPage() {
     referenceLayers.filter((layer) => !hiddenReferenceLayers.has(layer.id)).forEach((layer) => {
       const palette = referenceStyle[layer.layer_type] || referenceStyle.study_area;
       L.geoJSON(layer.collection, {
+        interactive: layer.layer_type !== 'study_area',
         style: { color: palette.color, fillColor: palette.fillColor, weight: layer.layer_type === 'road' ? 3 : 2, fillOpacity: layer.layer_type === 'water' ? 0.38 : 0.12, dashArray: layer.layer_type === 'study_area' ? '7 5' : undefined },
         onEachFeature: (feature, item) => {
+          if (layer.layer_type === 'study_area') return;
           const popup = document.createElement('div');
           const title = document.createElement('strong');
           title.textContent = layer.name;
@@ -427,6 +463,34 @@ function ArcGISMapPage() {
     }
   }, [filtered, selectedCode, loading]);
 
+  useEffect(() => {
+    if (!selectedCode) { setSaved(false); return; }
+    const token = getAuthToken();
+    if (!token) {
+      try {
+        const codes = JSON.parse(localStorage.getItem('bdsGuestRecent') || '[]');
+        localStorage.setItem('bdsGuestRecent', JSON.stringify([selectedCode, ...codes.filter((code) => code !== selectedCode)].slice(0, 100)));
+      } catch { localStorage.setItem('bdsGuestRecent', JSON.stringify([selectedCode])); }
+      setSaved(false);
+      return;
+    }
+    fetch(`/api/account/recent/${encodeURIComponent(selectedCode)}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    fetch(`/api/account/saved`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.json()).then((body) => setSaved((body.data || []).some((item) => item.code === selectedCode))).catch(() => setSaved(false));
+  }, [selectedCode]);
+
+  async function toggleSaved() {
+    const token = getAuthToken();
+    if (!token || !selectedCode) return;
+    setSaveError('');
+    try {
+      const response = await fetch(`/api/account/saved/${encodeURIComponent(selectedCode)}`, { method: saved ? 'DELETE' : 'PUT', headers: { Authorization: `Bearer ${token}` } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || 'Không thể cập nhật danh sách đã lưu.');
+      setSaved(!saved);
+    } catch (error) { setSaveError(error.message); }
+  }
+
   function selectFeature(feature) {
     const center = featureCenter(feature);
     setSelectedCode(feature.properties.code);
@@ -456,20 +520,17 @@ function ArcGISMapPage() {
   }
 
   return (
-    <main className="min-h-screen bg-canvas text-slate-100">
-      <div className="mx-auto max-w-[1500px] px-4 pb-8 pt-5 sm:px-7 lg:px-10">
-        <MainNavigation rightSlot={<span className="hidden rounded-full border border-emerald-200/40 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 sm:inline-flex">{features.length} thửa có vị trí</span>} />
-
-        <section className="mb-4 mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div><h1 className="text-xl font-semibold tracking-tight text-white">Bản đồ bất động sản</h1><p className="mt-1 text-xs text-slate-400">Tra cứu vị trí, ranh giới và hồ sơ theo khu vực.</p></div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={showArchipelagoRegion} className="rounded-lg border border-amber-200/20 bg-amber-200/[0.04] px-3 py-2.5 text-sm text-amber-100 transition hover:bg-amber-200/[0.1]">Hoàng Sa · Trường Sa</button>
-            <button type="button" onClick={showPropertyRegion} className="rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-300 transition hover:border-indigo-300/30 hover:text-white">Vùng hồ sơ</button>
-            <a href="/properties" className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] px-3 py-2.5 text-sm text-slate-300 transition hover:border-indigo-300/30 hover:text-white">Danh sách hồ sơ <span aria-hidden="true">↗</span></a>
-          </div>
-        </section>
-
-        {apiError && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>{apiError}</span><div className="flex items-center gap-3"><a href="/login" className="font-semibold text-emerald-800">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)} className="font-semibold text-emerald-800">Thử lại</button></div></div>}
+    <main className="map-explorer min-h-screen bg-canvas text-slate-100">
+      <header className="map-explorer-toolbar">
+        <a className="map-explorer-brand" href="/" aria-label="GIS Chain - Bản đồ"><span className="map-brand-mark">GIS</span><strong>GIS·CHAIN</strong></a>
+        <form className="map-address-search" onSubmit={submitAddress}><input value={addressSearch} onChange={(event) => setAddressSearch(event.target.value)} placeholder="Tìm địa chỉ bất kỳ…" aria-label="Tìm và di chuyển bản đồ đến địa chỉ"/><button type="submit" disabled={searchingAddress}>{searchingAddress ? 'Đang tìm…' : 'Tìm'}</button></form>
+        <select value={type} onChange={(event) => setType(event.target.value)} aria-label="Lọc loại hình đất"><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Lọc xã phường Hà Nội 2025"><option value="">Tất cả xã/phường</option>{regionOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        <div className="map-radius-control"><button type="button" aria-pressed={analysisMode} onClick={() => { const next = !analysisMode; setAnalysisMode(next); setIntersectsMode(false); setAnalysisCenter(null); }}>{analysisMode ? 'Chọn tâm trên bản đồ' : 'Tìm trong bán kính'}</button>{analysisMode && <select aria-label="Bán kính tìm kiếm" value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))}><option value={0.5}>500 m</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={5}>5 km</option><option value={10}>10 km</option></select>}</div>
+        <AccountMenu />
+      </header>
+      {addressError && <div className="map-search-error" role="status">{addressError}<button onClick={() => setAddressError('')} aria-label="Đóng">×</button></div>}
+      {apiError && <div className="map-search-error" role="status">{apiError}<a href="/login">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)}>Thử lại</button></div>}
 
         <section className="gis-workbench grid gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
           <aside className="order-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70 lg:order-1">
@@ -511,6 +572,7 @@ function ArcGISMapPage() {
           {selectedFeature && <aside className="gis-detail-panel" aria-label={`Chi tiết hồ sơ ${selectedFeature.properties.code}`}>
             <div className="detail-panel-heading"><div><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-slate-500">Chi tiết hồ sơ</p><h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedFeature.properties.code}</h2></div><button type="button" onClick={() => setSelectedCode('')} aria-label="Đóng chi tiết" className="grid h-7 w-7 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-100">×</button></div>
             <div className="detail-panel-content">
+              <div className="property-photo-frame">{selectedFeature.properties.image_path && <img src={`/api/properties/${selectedFeature.properties.id}/attachments/image`} alt={`Ảnh hồ sơ ${selectedFeature.properties.code}`} onError={(event) => event.currentTarget.remove()} />}</div>
               <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span>
               <div className="detail-field"><small>Số thửa / Mã hồ sơ</small><strong>{selectedFeature.properties.code}</strong></div>
               <div className="detail-field"><small>Địa chỉ</small><strong>{selectedFeature.properties.address || 'Chưa cập nhật'}</strong></div>
@@ -518,14 +580,17 @@ function ArcGISMapPage() {
                 <div className="detail-field"><small>Diện tích</small><strong>{areaFormat.format(selectedFeature.properties.area || 0)} m²</strong></div>
                 <div className="detail-field"><small>Loại hình</small><strong>{typeLabels[selectedFeature.properties.type] || selectedFeature.properties.type || 'Chưa phân loại'}</strong></div>
               </div>
+              <div className="detail-field"><small>Giá tham khảo</small><strong>{selectedFeature.properties.price ? `${Number(selectedFeature.properties.price).toLocaleString('vi-VN')} ₫` : 'Chưa có giá'}</strong></div>
               <div className="detail-field"><small>Chủ hồ sơ</small><strong>{selectedFeature.properties.owner_name || 'Chưa cập nhật'}</strong></div>
               {selectedFeature.properties.description && <div className="detail-field"><small>Mô tả</small><strong>{selectedFeature.properties.description}</strong></div>}
               <div className="mt-4 rounded-md border border-emerald-100 bg-emerald-50/70 p-3"><p className="text-[10px] font-semibold text-emerald-900">Ranh giới trên bản đồ</p><p className="mt-1 text-[9px] leading-4 text-emerald-800">Đang chọn polygon của hồ sơ này. Mở trang hồ sơ để xem thêm lịch sử và thông tin xác minh.</p></div>
             </div>
+            {getAuthToken() ? <button type="button" className="detail-action secondary" onClick={toggleSaved}>{saved ? 'Đã lưu · Bỏ lưu' : 'Lưu hồ sơ'}</button> : <a className="detail-action secondary" href="/login">Đăng nhập để lưu hồ sơ</a>}
+            {saveError && <p className="px-4 pb-2 text-xs text-rose-700">{saveError}</p>}
             <a className="detail-action" href={`/properties/${encodeURIComponent(selectedFeature.properties.code)}`}>Mở hồ sơ đầy đủ <span aria-hidden="true">›</span></a>
           </aside>}
         </section>
-      </div>
+      <nav className="map-footer-links" aria-label="Thông tin"><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách, bảo mật</a><a href="/help">Hướng dẫn sử dụng</a><a href="/contact">Liên hệ</a><span>Địa chỉ: Nominatim · © OpenStreetMap</span></nav>
     </main>
   );
 }

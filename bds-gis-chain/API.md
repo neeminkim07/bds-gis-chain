@@ -24,18 +24,21 @@ Admin user creation accepts `username`, `password`, optional `email`, `role`, an
 
 ## Properties
 
-All property routes require a token. Writes require `Admin`.
+Property reads and GIS analysis reads are public. Token is optional for public property reads so responses can include `can_edit`. A signed-in user may create a property and update/archive/upload attachments for their own properties; Admin may manage all properties. Bulk import and reference-layer administration require Admin.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/properties?page=1&limit=20` | List, search, filter, and paginate |
 | GET | `/properties/:id` | Read a property by numeric ID |
-| POST | `/properties` | Create a property (Admin) |
+| POST | `/properties` | Create a property (signed-in user; creator is recorded) |
 | POST | `/properties/bulk` | Upsert 1–500 properties atomically (Admin) |
-| PUT | `/properties/:id` | Update a property (Admin) |
-| PUT | `/properties/:id/attachments/image` or `/document` | Upload an image or PDF (Admin; raw request body) |
-| GET | `/properties/:id/attachments/image` or `/document` | Read an existing attachment (User or Admin) |
-| DELETE | `/properties/:id` | Delete a property (Admin) |
+| PUT | `/properties/:id` | Update a property (creator or Admin) |
+| PUT | `/properties/:id/attachments/image` or `/document` | Upload an image or PDF (creator or Admin; raw request body) |
+| GET | `/properties/:id/attachments/image` | Read an image (public) |
+| GET | `/properties/:id/attachments/document` | Read a PDF (signed-in user or Admin) |
+| DELETE | `/properties/:id` | Archive a property (creator or Admin) |
+
+Additional filters include `mine=1` (signed-in account only) and `region=<code-or-name>` (matches properties inside a `study_area` feature).
 
 List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `price_min`, `price_max`, `page`, and `limit` are optional. `limit` is 1–100. Create/update JSON uses `code`, `address`, `type`, optional `owner_name`, `area`, `price`, `description`, `document_status`, and GeoJSON `boundary`. Geometry must use Polygon/MultiPolygon in WGS84/EPSG:4326 with `[longitude, latitude]` coordinates. Bulk upsert validates the full array before one transaction; matching codes are updated and unrelated database rows are kept. After the database commit, the backend registers one chain version per imported property in order. A chain failure does not undo the import; the response includes per-code status and counts for confirmed, failed, and database-sync-required versions.
 
@@ -62,7 +65,20 @@ The property management page reads and writes property records through this API.
 
 ## Attachments
 
-Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the raw file bytes, not JSON or multipart data. Set `Content-Type` to `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. Images are limited to 10 MB; PDFs to 20 MB. The backend checks file signatures, stores a randomized filename under `backend/uploads/`, and keeps only that filename in `image_path` or `doc_path`. Reads require a bearer token. Only Admin can upload; User and Admin can read.
+Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the raw file bytes, not JSON or multipart data. Set `Content-Type` to `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. Images are limited to 10 MB; PDFs to 20 MB. The backend checks file signatures, stores a randomized filename under `backend/uploads/`, and keeps only that filename in `image_path` or `doc_path`. The creator or Admin can upload; images are public and PDFs require sign-in.
+
+## Account lists and geocoding
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/account/saved` | List saved properties for the current account |
+| PUT/DELETE | `/account/saved/:code` | Save or remove a property |
+| GET | `/account/recent` | List recently viewed properties for the current account |
+| PUT | `/account/recent/:code` | Record a property view |
+| POST | `/account/recent/merge` | Merge up to 100 guest recent codes after sign-in |
+| GET | `/geocode?q=...` | Explicit address lookup through Nominatim |
+
+Saved/recent endpoints require a bearer token. Guest recent codes live only in that browser's localStorage. The geocoder sends no autocomplete requests; its public Nominatim use is rate-limited in-process.
 
 ## Reference layers and boundary validation
 

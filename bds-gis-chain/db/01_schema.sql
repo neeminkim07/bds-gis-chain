@@ -26,6 +26,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower
 CREATE TABLE IF NOT EXISTS properties (
     id         SERIAL PRIMARY KEY,
     code       VARCHAR(20)   NOT NULL UNIQUE,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     owner_name VARCHAR(100),
     address    VARCHAR(255)  NOT NULL,
     area       NUMERIC(12,2) NOT NULL CHECK (area > 0),
@@ -48,6 +49,7 @@ ALTER TABLE properties ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS image_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS doc_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
 
 -- Upgrade a previously created Polygon column in place. Rows are preserved.
 DO $$
@@ -71,6 +73,27 @@ CREATE INDEX IF NOT EXISTS idx_properties_boundary_gist ON properties USING GIST
 CREATE INDEX IF NOT EXISTS idx_properties_type ON properties (type);
 CREATE INDEX IF NOT EXISTS idx_properties_area ON properties (area);
 CREATE INDEX IF NOT EXISTS idx_properties_active_updated ON properties (updated_at DESC, id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_properties_created_by ON properties (created_by, updated_at DESC) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS app_migrations (
+    version    VARCHAR(120) PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS saved_properties (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    saved_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, property_id)
+);
+
+CREATE TABLE IF NOT EXISTS recent_properties (
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    property_id    INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    last_viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, property_id)
+);
+CREATE INDEX IF NOT EXISTS idx_recent_properties_user_viewed ON recent_properties (user_id, last_viewed_at DESC);
 
 CREATE TABLE IF NOT EXISTS property_versions (
     id          SERIAL PRIMARY KEY,
