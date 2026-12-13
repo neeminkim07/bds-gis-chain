@@ -15,6 +15,13 @@ export function getCachedUser() {
 export function saveAuthSession(token, user) {
   sessionStorage.setItem('bdsAuthToken', token);
   if (user) sessionStorage.setItem('bdsAuthUser', JSON.stringify(user));
+  try {
+    const guestCodes = JSON.parse(localStorage.getItem('bdsGuestRecent') || '[]');
+    if (Array.isArray(guestCodes) && guestCodes.length) {
+      fetch('/api/account/recent/merge', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ codes: guestCodes }) })
+        .then((response) => { if (response.ok) localStorage.removeItem('bdsGuestRecent'); }).catch(() => {});
+    }
+  } catch { /* Ignore malformed browser-only history. */ }
   window.dispatchEvent(new CustomEvent(AUTH_CHANGED_EVENT, { detail: user || null }));
 }
 

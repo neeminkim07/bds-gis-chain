@@ -10,13 +10,16 @@ const gisRoutes = require('./routes/gis');
 const userRoutes = require('./routes/users');
 const verifyRoutes = require('./routes/verify');
 const auditRoutes = require('./routes/audit');
-const { requireAuth } = require('./auth');
+const { optionalAuth, requireAuth } = require('./auth');
+const accountRoutes = require('./routes/account');
+const geocodeRoutes = require('./routes/geocode');
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/geocode', geocodeRoutes);
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -35,12 +38,15 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Keep health checks public; protect all other current and future API routes.
+// Public property/map reads use optional auth; write handlers enforce ownership.
+app.use('/api/properties', optionalAuth, attachmentRoutes);
+app.use('/api/properties', optionalAuth, propertyRoutes);
+app.use('/api/gis', optionalAuth, gisRoutes);
+
+// Keep health checks public; protect account data and all administrative APIs.
 app.use('/api', requireAuth);
+app.use('/api/account', accountRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api/properties', attachmentRoutes);
-app.use('/api/properties', propertyRoutes);
-app.use('/api/gis', gisRoutes);
 app.use('/api/verify', verifyRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api', (_req, res) => res.status(404).json({
@@ -70,9 +76,9 @@ app.use((err, _req, res, _next) => {
     const message = 'Mã hồ sơ hoặc thông tin tài khoản đã tồn tại';
     return res.status(409).json({ ok: false, message, error: { code: 'CONFLICT', message } });
   }
-  if ([400, 404, 413].includes(err.status) || ['23514', '22P02', '22003', 'XX000', '23001'].includes(err.code)) {
-    const status = [400, 404, 413].includes(err.status) ? err.status : 400;
-    const message = [400, 404, 413].includes(err.status) ? err.message : 'Dữ liệu không hợp lệ theo quy tắc hoặc hình học PostGIS';
+  if ([400, 404, 413, 502, 503].includes(err.status) || ['23514', '22P02', '22003', 'XX000', '23001'].includes(err.code)) {
+    const status = [400, 404, 413, 502, 503].includes(err.status) ? err.status : 400;
+    const message = [400, 404, 413, 502, 503].includes(err.status) ? err.message : 'Dữ liệu không hợp lệ theo quy tắc hoặc hình học PostGIS';
     return res.status(status).json({ ok: false, message, error: { code: err.code || 'INVALID_DATA', message } });
   }
   const configured = err.code === 'CONFIG_ERROR';

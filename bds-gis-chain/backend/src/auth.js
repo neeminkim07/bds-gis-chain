@@ -88,6 +88,21 @@ async function requireAuth(req, res, next) {
   }
 }
 
+async function optionalAuth(req, _res, next) {
+  const authorization = req.get('authorization') || '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!match || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) return next();
+  try {
+    const tokenUser = verifyToken(match[1]);
+    if (tokenUser) {
+      const { rows } = await pool.query('SELECT id,username,role,is_active FROM users WHERE id=$1', [tokenUser.sub]);
+      const account = rows[0];
+      if (account?.is_active) req.user = { ...tokenUser, sub: account.id, username: account.username, role: account.role };
+    }
+    return next();
+  } catch (error) { return next(error); }
+}
+
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ ok: false, message: 'Cần đăng nhập', error: { code: 'UNAUTHORIZED', message: 'Cần đăng nhập' } });
@@ -96,4 +111,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { createToken, hashPassword, requireAuth, requireRole, verifyPassword };
+module.exports = { createToken, hashPassword, optionalAuth, requireAuth, requireRole, verifyPassword };

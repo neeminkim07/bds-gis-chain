@@ -26,7 +26,11 @@ Nếu database/container hiện có đang chạy và chứa dữ liệu cần gi
 
 ## Chạy giao diện
 
-Trong lúc phát triển, chạy frontend bằng Vite ở cổng `5173` và backend ở cổng `4000`. Mở giao diện tại `http://localhost:5173`; các đường dẫn như `/api-docs`, `/gis` và `/properties/:code` là route của frontend, không phải endpoint API.
+Trong lúc phát triển, chạy frontend bằng Vite ở cổng `5173` và backend ở cổng `4000`. Mở giao diện tại `http://localhost:5173`; trang đầu là bản đồ tra cứu, `/gis` mở cùng bản đồ, còn `/properties/:code` là trang chi tiết hồ sơ.
+
+Trên bản đồ, gửi địa chỉ bằng Enter/nút Tìm để geocode và di chuyển bản đồ tới vị trí; thao tác này không lọc danh sách hồ sơ. Bộ lọc xã/phường lấy mã/tên từ lớp `study_area` đã nạp. Tìm bán kính dùng thao tác bật chế độ rồi bấm tâm trên bản đồ. Dịch vụ geocode dùng Nominatim công cộng, chỉ gọi khi người dùng gửi biểu mẫu và giới hạn tối thiểu 1 giây giữa các request trong một backend process; khi triển khai nhiều process hoặc lưu lượng lớn, cần cấu hình dịch vụ geocoding riêng phù hợp chính sách nhà cung cấp.
+
+Khách có thể đọc hồ sơ và ảnh. Khách không tải PDF và không lưu hồ sơ vào tài khoản; mục đã xem của khách giữ trong localStorage của trình duyệt đó. Sau đăng nhập, lịch sử khách được gộp lên tài khoản. Tài khoản đăng nhập có danh sách đã lưu và đã xem đồng bộ qua PostgreSQL trên các máy. Người dùng tạo và quản lý hồ sơ của mình; Admin quản lý toàn bộ. Migration bổ sung cột chủ sở hữu và bảng cá nhân; nếu tài khoản Admin `aaaa` đang hoạt động, hồ sơ mẫu chưa có chủ sở hữu sẽ được gán cho tài khoản đó đúng một lần.
 
 ```powershell
 cd frontend
@@ -64,7 +68,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. `dev` và `start` tự chạy migration idempotent để thêm cột `deleted_at` cho lưu trữ hồ sơ. Có thể chạy riêng bằng `npm run migrate`.
+`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. `dev` và `start` tự chạy migration idempotent để thêm `deleted_at`, `created_by`, các bảng đã lưu/đã xem và chỉ mục cần thiết. Migration không xóa hoặc dựng lại dữ liệu hiện có. Có thể chạy riêng bằng `npm run migrate`.
 
 `JWT_SECRET` cần là chuỗi ngẫu nhiên ít nhất 32 ký tự. Backend luôn đọc file `backend/.env` theo đường dẫn của mã nguồn, kể cả khi tiến trình được khởi chạy từ thư mục gốc; biến môi trường của hệ thống được ưu tiên nếu đã đặt. Không dùng giá trị placeholder trong môi trường chia sẻ.
 
@@ -130,8 +134,12 @@ Sai thông tin hoặc tài khoản có role không hợp lệ trả HTTP 401 v�
 | `PATCH /api/auth/me` | User hoặc Admin, cần Bearer token |
 | `GET /api/users` | Admin, cần Bearer token; hỗ trợ tìm kiếm và phân trang |
 | `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id` | Admin quản lý tài khoản; không thể tự khóa/hạ quyền/xóa hoặc gỡ Admin cuối cùng |
-| `GET /api/properties*`, `GET /api/gis/*` | User hoặc Admin, cần Bearer token |
-| `POST`, `PUT`, `DELETE /api/properties*` | Bearer token + role Admin |
+| `GET /api/properties*`, `GET /api/gis/*`, đọc ảnh hồ sơ | Public; token tùy chọn để trả cờ quyền sửa |
+| `GET /api/properties/:id/attachments/document` | User hoặc Admin, cần Bearer token |
+| `POST /api/properties`, `PUT/DELETE /api/properties/:id`, upload ảnh/PDF | User đăng nhập với hồ sơ do mình tạo; Admin được thao tác mọi hồ sơ |
+| `POST /api/properties/bulk`, quản lý lớp GIS | Admin, cần Bearer token |
+| `/api/account/saved*`, `/api/account/recent*` | User hoặc Admin, cần Bearer token |
+| `GET /api/geocode?q=...` | Public; proxy Nominatim, chỉ tìm khi gửi request rõ ràng |
 
 API CRUD hồ sơ, GIS và quản trị tài khoản được khai báo trong `backend/src/routes/`. Không có tài khoản Admin mặc định hoặc API công khai tự nâng quyền; Admin đầu tiên phải được cấp bởi người vận hành trực tiếp trong database. Middleware kiểm tra trạng thái và role hiện tại từ database trên mỗi request đã xác thực, nên đổi role có hiệu lực ngay với backend. Đăng xuất/đăng nhập lại để menu frontend cập nhật role đang lưu trong phiên.
 

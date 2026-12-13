@@ -35,6 +35,7 @@ export default function AccountMenu() {
   }, []);
 
   if (!user) return <div className="flex items-center gap-2">
+    <a href="/recent" className="rounded-xl px-2 py-2.5 text-xs font-medium text-slate-600 transition hover:text-indigo-700">Đã xem</a>
     <a href="/login" className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:text-indigo-700">Đăng nhập</a>
     <a href="/register" className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-md shadow-indigo-600/15 transition hover:bg-indigo-700">Đăng ký</a>
   </div>;
@@ -64,6 +65,9 @@ export default function AccountMenu() {
       </button>
       {menuOpen && <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
         <div className="border-b border-slate-100 px-3 py-2.5"><p className="truncate text-xs font-semibold text-slate-900">{user.username}</p><p className="mt-1 text-[10px] text-slate-500">Vai trò: {user.role || 'User'}</p></div>
+        <a href="/my-properties" className="mt-1 block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Hồ sơ của tôi</a>
+        <a href="/recent" className="block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Đã xem gần đây</a>
+        <a href="/saved" className="block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Đã lưu</a>
         <a href="/profile" className="mt-1 block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Thông tin cá nhân</a>
         <button type="button" onClick={logout} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50">Đăng xuất</button>
       </div>}
