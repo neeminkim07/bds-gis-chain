@@ -70,7 +70,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. `dev` và `start` tự chạy migration idempotent để thêm `deleted_at`, `created_by`, các bảng đã lưu/đã xem và chỉ mục cần thiết. Migration không xóa hoặc dựng lại dữ liệu hiện có. Có thể chạy riêng bằng `npm run migrate`.
+`npm run dev` dùng Nodemon: khi bạn lưu thay đổi trong backend, server tự khởi động lại. `dev` và `start` tự chạy migration idempotent để thêm `deleted_at`, `created_by`, ảnh đại diện, thư viện ảnh hồ sơ, các bảng đã lưu/đã xem và chỉ mục cần thiết. Migration không xóa hoặc dựng lại dữ liệu hiện có. Có thể chạy riêng bằng `npm run migrate`.
 
 `JWT_SECRET` cần là chuỗi ngẫu nhiên ít nhất 32 ký tự. Backend luôn đọc file `backend/.env` theo đường dẫn của mã nguồn, kể cả khi tiến trình được khởi chạy từ thư mục gốc; biến môi trường của hệ thống được ưu tiên nếu đã đặt. Không dùng giá trị placeholder trong môi trường chia sẻ.
 
@@ -123,7 +123,7 @@ Sai thông tin hoặc tài khoản có role không hợp lệ trả HTTP 401 v�
 
 ### Hồ sơ cá nhân
 
-`GET /api/auth/me` trả hồ sơ hiện tại theo tài khoản trong database. `PATCH /api/auth/me` nhận `username` và `email` (email có thể `null`) để cập nhật hồ sơ; username/email phải duy nhất.
+`GET /api/auth/me` trả hồ sơ hiện tại theo tài khoản trong database. `PATCH /api/auth/me` nhận `username` và `email` (email có thể `null`) để cập nhật hồ sơ; username/email phải duy nhất. `PATCH /api/auth/me/avatar` nhận ảnh PNG/JPG/WebP dạng data URL tối đa 2 MB (gửi `avatar: null` để gỡ ảnh). `PATCH /api/auth/me/password` yêu cầu `currentPassword` và mật khẩu mới dài 12–128 ký tự.
 
 ### Quyền truy cập
 
@@ -134,6 +134,8 @@ Sai thông tin hoặc tài khoản có role không hợp lệ trả HTTP 401 v�
 | `POST /api/auth/login` | Public |
 | `GET /api/auth/me` | User hoặc Admin, cần Bearer token |
 | `PATCH /api/auth/me` | User hoặc Admin, cần Bearer token |
+| `PATCH /api/auth/me/avatar` | User hoặc Admin, cần Bearer token; ảnh PNG/JPG/WebP tối đa 2 MB |
+| `PATCH /api/auth/me/password` | User hoặc Admin, cần Bearer token và mật khẩu hiện tại |
 | `GET /api/users` | Admin, cần Bearer token; hỗ trợ tìm kiếm và phân trang |
 | `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id` | Admin quản lý tài khoản; không thể tự khóa/hạ quyền/xóa hoặc gỡ Admin cuối cùng |
 | `GET /api/properties*`, `GET /api/gis/*`, đọc ảnh hồ sơ | Public; token tùy chọn để trả cờ quyền sửa |

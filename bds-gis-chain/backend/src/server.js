@@ -88,4 +88,19 @@ app.use((err, _req, res, _next) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Backend chạy tại http://localhost:${PORT}`));
+async function startServer() {
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS property_images (
+      id SERIAL PRIMARY KEY,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      filename VARCHAR(255) NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    await pool.query('CREATE INDEX IF NOT EXISTS idx_property_images_property ON property_images (property_id, id)');
+  } catch (error) {
+    console.error('Không thể kiểm tra bảng thư viện ảnh:', error.code || 'database unavailable');
+  }
+  app.listen(PORT, () => console.log(`Backend chạy tại http://localhost:${PORT}`));
+}
+
+startServer();

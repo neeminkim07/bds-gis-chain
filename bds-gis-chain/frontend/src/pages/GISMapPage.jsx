@@ -21,6 +21,12 @@ const vietnameseIslandLabels = [
   { name: 'Quần đảo Hoàng Sa', position: [16.5, 112.0] },
   { name: 'Quần đảo Trường Sa', position: [9.5, 114.0] },
 ];
+const mapInfoTopics = {
+  terms: { icon: '§', title: 'Điều khoản & dịch vụ', eyebrow: 'SỬ DỤNG GIS·CHAIN', intro: 'GIS·CHAIN cung cấp công cụ tra cứu và quản lý thông tin bất động sản trên bản đồ.', points: ['Thông tin và vị trí do người dùng đăng cần được cung cấp trung thực, chính xác.', 'Dữ liệu trên hệ thống có tính chất tham khảo, không thay thế hồ sơ pháp lý hoặc xác minh quyền sở hữu.', 'Hash Blockchain hỗ trợ đối chiếu thay đổi dữ liệu; không phải chứng nhận pháp lý.'] },
+  privacy: { icon: '◈', title: 'Chính sách & bảo mật', eyebrow: 'THÔNG TIN TÀI KHOẢN', intro: 'Hệ thống dùng thông tin tài khoản để đăng nhập, phân quyền và cung cấp các chức năng cá nhân hóa.', points: ['Hồ sơ đã đăng, lịch sử xem và danh sách đã lưu gắn với tài khoản của bạn.', 'Thông tin bất động sản có thể hiển thị trên bản đồ; tài liệu PDF giới hạn cho người có quyền truy cập.', 'Bạn có thể cập nhật thông tin tài khoản trong mục Trang cá nhân.'] },
+  guide: { icon: '?', title: 'Hướng dẫn sử dụng', eyebrow: 'BẮT ĐẦU NHANH', intro: 'Các thao tác chính có thể thực hiện ngay trên bản đồ.', points: ['Tìm theo địa chỉ hoặc mã hồ sơ ở thanh tìm kiếm phía trên.', 'Lọc loại hình, xã/phường hoặc chọn tâm và bán kính để thu hẹp kết quả.', 'Bấm một hồ sơ trên bản đồ để xem chi tiết; đăng nhập để lưu hồ sơ.', 'Mở menu tài khoản → Hồ sơ của tôi để đăng bất động sản và tự ghim vị trí.'] },
+  contact: { icon: '✉', title: 'Liên hệ', eyebrow: 'HỖ TRỢ NGƯỜI DÙNG', intro: 'Nếu cần hỗ trợ về tài khoản hoặc dữ liệu trên bản đồ, vui lòng liên hệ quản trị viên hệ thống.', points: ['Khi gửi yêu cầu, hãy nêu mã hồ sơ hoặc tên tài khoản liên quan để quản trị viên tra cứu nhanh.', 'Không gửi mật khẩu hoặc thông tin đăng nhập trong nội dung hỗ trợ.', 'Thông tin email hoặc số điện thoại hỗ trợ công khai chưa được cấu hình trên hệ thống này.'] },
+};
 
 function makePopup(properties) {
   const root = document.createElement('div');
@@ -81,11 +87,11 @@ function FeatureBadge({ type }) {
   return <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] px-2 py-1 text-[11px] text-slate-400"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: typeColors[type] || '#94a3b8' }} />{typeLabels[type] || type}</span>;
 }
 
-export default function GISMapPage({ initialAuthMode = null }) {
-  return <ArcGISMapPage initialAuthMode={initialAuthMode} />;
+export default function GISMapPage({ initialAuthMode = null, initialProperty = null }) {
+  return <ArcGISMapPage initialAuthMode={initialAuthMode} initialProperty={initialProperty} />;
 }
 
-function ArcGISMapPage({ initialAuthMode }) {
+function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   const mapNode = useRef(null);
   const mapRef = useRef(null);
   const searchMarker = useRef(null);
@@ -96,6 +102,7 @@ function ArcGISMapPage({ initialAuthMode }) {
   const basemapLayer = useRef(null);
   const [basemapMode, setBasemapMode] = useState('default');
   const [authMode, setAuthMode] = useState(initialAuthMode);
+  const [infoTopic, setInfoTopic] = useState('');
   const [type, setType] = useState('all');
   const [query, setQuery] = useState('');
   const [addressSearch, setAddressSearch] = useState('');
@@ -107,7 +114,9 @@ function ArcGISMapPage({ initialAuthMode }) {
   const [selectedAdministrativeArea, setSelectedAdministrativeArea] = useState(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [selectedCode, setSelectedCode] = useState(() => new URLSearchParams(window.location.search).get('property') || '');
+  const [selectedCode, setSelectedCode] = useState(() => initialProperty || new URLSearchParams(window.location.search).get('property') || '');
+  const [selectedImages, setSelectedImages] = useState([]);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [radiusKm, setRadiusKm] = useState(null);
   const [analysisMode, setAnalysisMode] = useState(false);
   const [intersectsMode, setIntersectsMode] = useState(false);
@@ -207,6 +216,22 @@ function ArcGISMapPage({ initialAuthMode }) {
     return matchesType && matchesSpatial && searchable.includes(query.trim().toLocaleLowerCase('vi'));
   }), [features, type, query, analysisCenter, radiusKm, radiusMatches, intersectsPolygon, intersectsMatches]);
   const selectedFeature = features.find((feature) => feature.properties.code === selectedCode);
+
+  useEffect(() => {
+    if (!selectedFeature) { setSelectedImages([]); setActiveImageIndex(0); return undefined; }
+    const controller = new AbortController();
+    setSelectedImages([]);
+    setActiveImageIndex(0);
+    gisApi(`/api/properties/${selectedFeature.properties.id}/attachments/images`, controller.signal)
+      .then((response) => {
+        const images = Array.isArray(response.data) ? response.data : [];
+        if (!controller.signal.aborted) setSelectedImages(images.length ? images : selectedFeature.properties.image_path ? [{ url: `/api/properties/${selectedFeature.properties.id}/attachments/image` }] : []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSelectedImages(selectedFeature.properties.image_path ? [{ url: `/api/properties/${selectedFeature.properties.id}/attachments/image` }] : []);
+      });
+    return () => controller.abort();
+  }, [selectedFeature?.properties.id, selectedFeature?.properties.image_path]);
 
   const propertySuggestions = useMemo(() => {
     const term = normalizeSearchText(addressSearch);
@@ -338,8 +363,20 @@ function ArcGISMapPage({ initialAuthMode }) {
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return undefined;
-    const map = L.map(mapNode.current, { zoomControl: false, preferCanvas: true });
+    const map = L.map(mapNode.current, { zoomControl: false, minZoom: 5, maxZoom: 19, preferCanvas: true });
     L.control.zoom({ position: 'topright' }).addTo(map);
+    const homeControl = L.control({ position: 'topright' });
+    homeControl.onAdd = () => {
+      const button = L.DomUtil.create('button', 'map-home-control');
+      button.type = 'button';
+      button.title = 'Trở về toàn cảnh Hà Nội';
+      button.setAttribute('aria-label', 'Trở về toàn cảnh Hà Nội');
+      button.textContent = '⌂';
+      L.DomEvent.disableClickPropagation(button);
+      L.DomEvent.on(button, 'click', () => map.setView([21.0285, 105.8542], 10, { animate: true }));
+      return button;
+    };
+    homeControl.addTo(map);
     map.createPane('vietnameseIslandLabels');
     map.getPane('vietnameseIslandLabels').style.zIndex = '620';
     map.getPane('vietnameseIslandLabels').style.pointerEvents = 'none';
@@ -766,7 +803,7 @@ function ArcGISMapPage({ initialAuthMode }) {
           {selectedFeature && <aside className="gis-detail-panel" aria-label={`Chi tiết hồ sơ ${selectedFeature.properties.code}`}>
             <div className="detail-panel-heading"><div><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-slate-500">Chi tiết hồ sơ</p><h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedFeature.properties.code}</h2></div><button type="button" onClick={() => setSelectedCode('')} aria-label="Đóng chi tiết" className="grid h-7 w-7 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-100">×</button></div>
             <div className="detail-panel-content">
-              <div className="property-photo-frame">{selectedFeature.properties.image_path && <img src={`/api/properties/${selectedFeature.properties.id}/attachments/image`} alt={`Ảnh hồ sơ ${selectedFeature.properties.code}`} onError={(event) => event.currentTarget.remove()} />}</div>
+              <div className="property-photo-frame">{selectedImages.length ? <><img src={selectedImages[activeImageIndex]?.url} alt={`Ảnh ${activeImageIndex + 1} của hồ sơ ${selectedFeature.properties.code}`} onError={(event) => event.currentTarget.remove()} />{selectedImages.length > 1 && <><button type="button" className="property-photo-arrow previous" aria-label="Ảnh trước" onClick={() => setActiveImageIndex((index) => (index - 1 + selectedImages.length) % selectedImages.length)}>‹</button><button type="button" className="property-photo-arrow next" aria-label="Ảnh tiếp theo" onClick={() => setActiveImageIndex((index) => (index + 1) % selectedImages.length)}>›</button><span className="property-photo-count">{activeImageIndex + 1} / {selectedImages.length}</span></>}</> : <div className="property-photo-empty"><span>▧</span><small>Chưa có ảnh bất động sản</small></div>}</div>
               <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span>
               <div className="detail-field"><small>Số thửa / Mã hồ sơ</small><strong>{selectedFeature.properties.code}</strong></div>
               <div className="detail-field"><small>Địa chỉ</small><strong>{selectedFeature.properties.address || 'Chưa cập nhật'}</strong></div>
@@ -784,8 +821,27 @@ function ArcGISMapPage({ initialAuthMode }) {
             <a className="detail-action" href={`/properties/${encodeURIComponent(selectedFeature.properties.code)}`}>Mở hồ sơ đầy đủ <span aria-hidden="true">›</span></a>
           </aside>}
         </section>
-      <nav className="map-footer-links" aria-label="Thông tin"><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách, bảo mật</a><a href="/help">Hướng dẫn sử dụng</a><a href="/contact">Liên hệ</a><span>Địa chỉ: Nominatim · © OpenStreetMap</span></nav>
+      <div className="map-info-dock" role="group" aria-label="Thông tin và trợ giúp">{Object.entries(mapInfoTopics).map(([key, topic]) => <button key={key} type="button" aria-label={topic.title} title={topic.title} onClick={() => setInfoTopic(key)}><span aria-hidden="true">{topic.icon}</span><i>{topic.title}</i></button>)}</div>
+      <span className="map-geocoder-credit">Tìm địa chỉ: Nominatim</span>
+      {infoTopic && <MapInfoDialog topic={mapInfoTopics[infoTopic]} onClose={() => setInfoTopic('')} />}
       {authMode && <AuthPage key={authMode} initialMode={authMode} onClose={closeAuthModal} />}
     </main>
   );
+}
+
+function MapInfoDialog({ topic, onClose }) {
+  useEffect(() => {
+    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  return <div className="map-info-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="map-info-dialog" role="dialog" aria-modal="true" aria-labelledby="map-info-title">
+      <div className="map-info-dialog-head"><span>{topic.icon}</span><button type="button" onClick={onClose} aria-label="Đóng">×</button></div>
+      <p className="map-info-eyebrow">{topic.eyebrow}</p><h2 id="map-info-title">{topic.title}</h2><p className="map-info-intro">{topic.intro}</p>
+      <ul>{topic.points.map((point) => <li key={point}><span>✓</span>{point}</li>)}</ul>
+      <footer><span>GIS·CHAIN</span><button type="button" onClick={onClose}>Đã hiểu</button></footer>
+    </section>
+  </div>;
 }

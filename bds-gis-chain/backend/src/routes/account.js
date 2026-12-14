@@ -61,4 +61,12 @@ router.put('/recent/:code', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.delete('/recent/:code', async (req, res, next) => {
+  try {
+    await pool.query(`DELETE FROM recent_properties r USING properties p
+      WHERE r.property_id=p.id AND r.user_id=$1 AND p.code=$2`, [req.user.sub, req.params.code]);
+    res.json({ ok: true, data: { removed: true } });
+  } catch (error) { next(error); }
+});
+
 module.exports = router;

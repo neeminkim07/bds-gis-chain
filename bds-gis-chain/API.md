@@ -11,6 +11,8 @@ Base URL: `http://localhost:4000/api`. JSON success responses use `{ "ok": true,
 | POST | `/auth/login` | Login by username or email and receive a token |
 | GET | `/auth/me` | Return identity from the bearer token |
 | PATCH | `/auth/me` | Update the current username and/or email |
+| PATCH | `/auth/me/avatar` | Set or remove a PNG/JPG/WebP profile picture (max 2 MB) |
+| PATCH | `/auth/me/password` | Change password after verifying the current password |
 | GET | `/users?page=1&limit=50&q=...` | List accounts (Admin only; no password fields) |
 | POST | `/users` | Create an account (Admin only; password is hashed) |
 | PATCH | `/users/:id` | Edit account, role, wallet, or active status (Admin only) |
@@ -18,7 +20,7 @@ Base URL: `http://localhost:4000/api`. JSON success responses use `{ "ok": true,
 
 Passwords must be 12–128 characters and are stored as salted scrypt hashes. `JWT_SECRET` must contain at least 32 characters and is read from `backend/.env`.
 
-The profile update body accepts `username` and optionally `email`; send `email: null` to clear an email address. Omitted email is preserved.
+The profile update body accepts `username` and optionally `email`; send `email: null` to clear an email address. Omitted email is preserved. Avatar updates accept `{ "avatar": "data:image/png;base64,..." }`; send `{ "avatar": null }` to remove it. Password changes accept `{ "currentPassword": "...", "newPassword": "..." }`. Passwords must be 12–128 characters.
 
 Admin user creation accepts `username`, `password`, optional `email`, `role`, and `wallet_address`. Admin updates accept `username`, `email`, `role`, `wallet_address`, and/or `is_active`. The current account cannot demote, disable, or delete itself; the final active Admin cannot be demoted, disabled, or deleted. Disabling an account immediately blocks login and protected API requests.
 
@@ -34,13 +36,17 @@ Property reads and GIS analysis reads are public. Token is optional for public p
 | POST | `/properties/bulk` | Upsert 1–500 properties atomically (Admin) |
 | PUT | `/properties/:id` | Update a property (creator or Admin) |
 | PUT | `/properties/:id/attachments/image` or `/document` | Upload an image or PDF (creator or Admin; raw request body) |
+| GET | `/properties/:id/attachments/images` | List the legacy cover image and gallery images |
+| POST | `/properties/:id/attachments/images` | Add one image to the property's gallery (repeat for multiple images) |
+| GET/DELETE | `/properties/:id/attachments/images/:imageId` | Read or remove one gallery image |
+| DELETE | `/properties/:id/attachments/image` | Remove the legacy cover image |
 | GET | `/properties/:id/attachments/image` | Read an image (public) |
 | GET | `/properties/:id/attachments/document` | Read a PDF (signed-in user or Admin) |
 | DELETE | `/properties/:id` | Archive a property (creator or Admin) |
 
 Additional filters include `mine=1` (signed-in account only) and `region=<code-or-name>` (matches properties inside a `study_area` feature).
 
-List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `price_min`, `price_max`, `page`, and `limit` are optional. `limit` is 1–100. Create/update JSON uses `code`, `address`, `type`, optional `owner_name`, `area`, `price`, `description`, `document_status`, and GeoJSON `boundary`. Geometry must use Polygon/MultiPolygon in WGS84/EPSG:4326 with `[longitude, latitude]` coordinates. Bulk upsert validates the full array before one transaction; matching codes are updated and unrelated database rows are kept. After the database commit, the backend registers one chain version per imported property in order. A chain failure does not undo the import; the response includes per-code status and counts for confirmed, failed, and database-sync-required versions.
+List filters: `q` searches code and address; `type`, `area_min`, `area_max`, `price_min`, `price_max`, `page`, and `limit` are optional. `limit` is 1–100. Create/update JSON uses `code`, `address`, `type`, optional `owner_name`, `area`, `price`, `description`, `document_status`, GeoJSON `boundary`, and GeoJSON Point `location`. The point uses WGS84/EPSG:4326 coordinates in `[longitude, latitude]` order and lets a user place a property on the map without drawing a parcel outline. A boundary uses Polygon/MultiPolygon in the same coordinate system; when provided, its point-on-surface is used as the location. A property needs either `area` or `boundary`. Bulk upsert validates the full array before one transaction; matching codes are updated and unrelated database rows are kept. After the database commit, the backend registers one chain version per imported property in order. A chain failure does not undo the import; the response includes per-code status and counts for confirmed, failed, and database-sync-required versions.
 
 Bulk response `data.blockchain` has `confirmed`, `failed`, and `syncRequired` counts plus a `results` array keyed by `code`. Each result includes its `status` and, when available, `txHash`, `chainVersion`, or an explanatory `message`.
 
@@ -65,7 +71,7 @@ The property management page reads and writes property records through this API.
 
 ## Attachments
 
-Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the raw file bytes, not JSON or multipart data. Set `Content-Type` to `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. Images are limited to 10 MB; PDFs to 20 MB. The backend checks file signatures, stores a randomized filename under `backend/uploads/`, and keeps only that filename in `image_path` or `doc_path`. The creator or Admin can upload; images are public and PDFs require sign-in.
+Upload with `PUT /api/properties/:id/attachments/image` or `/document`. The image route remains available for compatibility as a single legacy cover image. For a gallery, repeat `POST /api/properties/:id/attachments/images` once per image; a property can have up to 10 images total, including its legacy cover image. Send raw file bytes, not JSON or multipart data. Set `Content-Type` to `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. Each image is limited to 10 MB; PDFs to 20 MB. The backend checks file signatures, stores randomized filenames under `backend/uploads/`, and stores gallery filenames in `property_images`; the legacy image and PDF continue to use `image_path` and `doc_path`. The creator or Admin can upload or delete images; gallery images are public and PDFs require sign-in.
 
 ## Account lists and geocoding
 
@@ -74,9 +80,9 @@ Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the
 | GET | `/account/saved` | List saved properties for the current account |
 | PUT/DELETE | `/account/saved/:code` | Save or remove a property |
 | GET | `/account/recent` | List recently viewed properties for the current account |
-| PUT | `/account/recent/:code` | Record a property view |
+| PUT/DELETE | `/account/recent/:code` | Record a view or remove it from recent history |
 | POST | `/account/recent/merge` | Merge up to 100 guest recent codes after sign-in |
-| GET | `/geocode?q=...` | Explicit address lookup through Nominatim; returns up to five candidate places |
+| GET | `/geocode?q=...` | Explicit address/road lookup through Nominatim; returns up to five candidate places; optional `viewbox=west,north,east,south&bounded=1` limits results to a map area |
 
 Saved/recent endpoints require a bearer token. Guest recent codes live only in that browser's localStorage. The geocoder sends no autocomplete requests; its public Nominatim use is rate-limited in-process. The map search suggests local property records while typing and calls the geocoder only after an explicit search submission when no property record matches.
 
@@ -99,6 +105,7 @@ Import bodies contain `name`, `layer_type` (`water`, `restricted`, `study_area`,
 |---|---|---|
 | GET | `/verify/status` | Report RPC, chain, contract, and backend writer authorization |
 | GET | `/verify/properties?q=...` | List properties with latest database version information |
+| GET | `/verify/ledger?page=1&limit=25&q=...` | Search the property version ledger (Admin only; up to 100 per page) |
 | GET | `/verify/:code` | Hash current normalized record and compare with the latest on-chain hash |
 | POST | `/verify/register/:id` | Register the current property hash (Admin only) |
 | POST | `/verify/sync/:id` | Restore latest on-chain version metadata to PostgreSQL when the transaction succeeded but the database write failed (Admin only) |

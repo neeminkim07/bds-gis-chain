@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
     wallet_address VARCHAR(128),
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
     password_hash TEXT         NOT NULL,
+    avatar_data   TEXT,
     role          VARCHAR(10)  NOT NULL DEFAULT 'User'
                   CHECK (role IN ('Admin', 'User')),
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -18,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_address VARCHAR(128);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower
     ON users (lower(username));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower
@@ -50,6 +52,14 @@ ALTER TABLE properties ADD COLUMN IF NOT EXISTS image_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS doc_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS property_images (
+    id          SERIAL PRIMARY KEY,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    filename    VARCHAR(255) NOT NULL UNIQUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_property_images_property ON property_images (property_id, id);
 
 -- Upgrade a previously created Polygon column in place. Rows are preserved.
 DO $$

@@ -9,7 +9,6 @@ function avatarLetters(username = '') {
 export default function AccountMenu({ onLogin, onRegister } = {}) {
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -27,7 +26,6 @@ export default function AccountMenu({ onLogin, onRegister } = {}) {
     const handleAuthChanged = (event) => {
       setUser(event.detail || null);
       setMenuOpen(false);
-      setNotificationsOpen(false);
     };
     loadUser();
     window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
@@ -47,29 +45,24 @@ export default function AccountMenu({ onLogin, onRegister } = {}) {
 
   return <div className="relative flex items-center gap-2">
     <div className="relative">
-      <button type="button" aria-label="Thông báo" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); setMenuOpen(false); }} className="relative grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-indigo-700">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
-      </button>
-      {notificationsOpen && <div className="absolute right-0 z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
-        <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-semibold text-slate-900">Thông báo</h2></div>
-        <p className="px-4 py-5 text-xs leading-5 text-slate-600">Trung tâm thông báo chưa được kết nối với dữ liệu hệ thống.</p>
-        <a href="/notifications" className="block border-t border-slate-100 px-4 py-3 text-center text-xs font-medium text-indigo-700 transition hover:bg-slate-50">Xem tất cả thông báo</a>
-      </div>}
-    </div>
-
-    <div className="relative">
-      <button type="button" aria-expanded={menuOpen} onClick={() => { setMenuOpen((open) => !open); setNotificationsOpen(false); }} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 shadow-sm transition hover:bg-slate-50">
-        <span className="grid h-8 w-8 place-items-center rounded-xl bg-indigo-100 text-[10px] font-bold text-indigo-700">{avatarLetters(user.username)}</span>
+      <button type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 shadow-sm transition hover:bg-slate-50">
+        <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-xl bg-indigo-100 text-[10px] font-bold text-indigo-700">{user.avatar_data ? <img src={user.avatar_data} alt="" className="h-full w-full object-cover" /> : avatarLetters(user.username)}</span>
         <span className="max-w-28 truncate text-xs font-semibold text-slate-700">{user.username}</span>
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={`h-3.5 w-3.5 text-slate-500 transition ${menuOpen ? 'rotate-180' : ''}`}><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      {menuOpen && <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
+      {menuOpen && <div className="absolute right-0 z-50 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
         <div className="border-b border-slate-100 px-3 py-2.5"><p className="truncate text-xs font-semibold text-slate-900">{user.username}</p><p className="mt-1 text-[10px] text-slate-500">Vai trò: {user.role || 'User'}</p></div>
-        <a href="/my-properties" className="mt-1 block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Hồ sơ của tôi</a>
-        <a href="/recent" className="block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Đã xem gần đây</a>
-        <a href="/saved" className="block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Đã lưu</a>
-        <a href="/profile" className="mt-1 block rounded-lg px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">Thông tin cá nhân</a>
-        <button type="button" onClick={logout} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50">Đăng xuất</button>
+        <a href="/my-properties" onClick={() => setMenuOpen(false)} className="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-100 text-base text-emerald-800">⌂</span><span><strong className="block font-semibold">Hồ sơ của tôi</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Quản lý bất động sản đã đăng</small></span><span className="ml-auto text-slate-400">›</span></a>
+        <a href="/recent" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-50 text-sm text-sky-700">◷</span><span><strong className="block font-semibold">Đã xem gần đây</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Mở lại hồ sơ bạn vừa xem</small></span><span className="ml-auto text-slate-400">›</span></a>
+        <a href="/saved" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-sm text-amber-700">♡</span><span><strong className="block font-semibold">Đã lưu</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Danh sách hồ sơ bạn quan tâm</small></span><span className="ml-auto text-slate-400">›</span></a>
+        <a href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-50 text-sm text-violet-700">◎</span><span><strong className="block font-semibold">Trang cá nhân</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Thông tin và cài đặt tài khoản</small></span><span className="ml-auto text-slate-400">›</span></a>
+        {user.role === 'Admin' && <><div className="my-1 border-t border-slate-100" /><div className="px-3 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[.14em] text-emerald-800">Quản trị hệ thống</div>
+          <a href="/admin/overview" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-sm text-emerald-800">▦</span><span><strong className="block font-semibold">Tổng quan</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Số liệu và tình trạng hệ thống</small></span><span className="ml-auto text-slate-400">›</span></a>
+          <a href="/admin/users" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-sm text-blue-700">♙</span><span><strong className="block font-semibold">Quản lý người dùng</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Tài khoản, vai trò và quyền truy cập</small></span><span className="ml-auto text-slate-400">›</span></a>
+          <a href="/admin/ledger" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"><span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-sm text-amber-700">◇</span><span><strong className="block font-semibold">Sổ cái Blockchain</strong><small className="mt-0.5 block text-[10px] font-normal text-slate-500">Hash và phiên bản đã ghi nhận</small></span><span className="ml-auto text-slate-400">›</span></a>
+        </>}
+        <div className="my-1 border-t border-slate-100" />
+        <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-rose-700 transition hover:bg-rose-50"><span className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-sm text-rose-600">↪</span><span><strong className="block font-semibold">Đăng xuất</strong><small className="mt-0.5 block text-[10px] font-normal text-rose-500">Thoát khỏi tài khoản này</small></span><span className="ml-auto text-rose-300">›</span></button>
       </div>}
     </div>
   </div>;

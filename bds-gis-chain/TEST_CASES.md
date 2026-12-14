@@ -31,7 +31,7 @@ Các test case không xác nhận tính pháp lý của hồ sơ hoặc độ ch
 | AUTH-04 | P1 | Khách | Đã có username/email | Đăng ký trùng username hoặc email | API trả xung đột; giao diện giữ dữ liệu nhập và báo lỗi. |
 | AUTH-05 | P1 | Khách | Tài khoản đang hoạt động | Đăng nhập bằng username; đăng xuất; đăng nhập bằng email nếu đã khai báo | Đăng nhập thành công, phiên được tạo; đăng xuất xóa phiên và đưa về trang đăng nhập. |
 | AUTH-06 | P1 | Khách/User | Không cần | Đăng nhập sai mật khẩu hoặc tài khoản bị khóa | Không cấp phiên; lỗi được hiển thị; không lộ chi tiết nhạy cảm. |
-| AUTH-07 | P1 | User | Đã đăng nhập | Mở `/dashboard`, `/properties`, `/gis`, `/verify`, `/profile`, `/notifications`, `/api-docs` trực tiếp | SPA trả đúng route; User không thấy mục Admin. |
+| AUTH-07 | P1 | User | Đã đăng nhập | Mở `/` hoặc `/gis` | Frontend mở bản đồ GIS; User chỉ thấy các chức năng trong giao diện bản đồ. |
 | AUTH-08 | P1 | User | Đã đăng nhập | Gọi API ghi hồ sơ, quản lý user, quản lý lớp hoặc nhật ký Admin | Backend trả 403; không thay đổi dữ liệu. |
 | AUTH-09 | P1 | Admin | Admin đang hoạt động | Mở các route `/layers`, `/users`, `/audit`; tải lại từng route trực tiếp | Trang tương ứng mở được; menu Admin hiển thị đúng. |
 | AUTH-10 | P1 | User/Admin | Frontend production đã build | Mở trực tiếp `/api-docs`, `/gis` và `/properties/QA-2026-001` trên origin đang phục vụ frontend | Server trả `index.html`, React mở đúng trang; không trả `Cannot GET`. |
@@ -118,7 +118,6 @@ Các test case không xác nhận tính pháp lý của hồ sơ hoặc độ ch
 | AUDIT-02 | P1 | User | User đăng nhập | Gọi `/api/audit` hoặc mở `/audit` | API không cho đọc nhật ký Admin; không lộ metadata. |
 | PROFILE-01 | P2 | User | User đăng nhập | Sửa username/email hợp lệ và lưu | Profile cập nhật; sau tải lại thông tin vẫn đúng. |
 | PROFILE-02 | P2 | User | Email/username đã thuộc tài khoản khác | Thử cập nhật trùng | Hiện lỗi; không thay đổi profile. |
-| NOTIF-01 | P3 | User | Backend hiện chưa có notification API | Bấm chuông, chọn xem tất cả | Menu và route mở được; giao diện nói rõ thông báo chưa kết nối, không giả hiển thị dữ liệu. |
 | DOC-01 | P1 | User/Admin | Frontend đang chạy ở 5173 hoặc đã build trên backend | Mở `/api-docs` từ menu và tải lại trực tiếp | Trang tài liệu API hiển thị; không chuyển sang trang Express `Cannot GET`. |
 
 ## 8. Responsive, giao diện và lỗi kết nối
