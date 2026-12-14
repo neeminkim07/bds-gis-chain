@@ -6,7 +6,7 @@ function avatarLetters(username = '') {
   return (words.length > 1 ? `${words[0][0]}${words[1][0]}` : username.slice(0, 2)).toUpperCase() || 'GC';
 }
 
-export default function AccountMenu() {
+export default function AccountMenu({ onLogin, onRegister } = {}) {
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -36,8 +36,8 @@ export default function AccountMenu() {
 
   if (!user) return <div className="flex items-center gap-2">
     <a href="/recent" className="rounded-xl px-2 py-2.5 text-xs font-medium text-slate-600 transition hover:text-indigo-700">Đã xem</a>
-    <a href="/login" className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:text-indigo-700">Đăng nhập</a>
-    <a href="/register" className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-md shadow-indigo-600/15 transition hover:bg-indigo-700">Đăng ký</a>
+    {onLogin ? <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:text-indigo-700">Đăng nhập</button> : <a href="/login" className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:text-indigo-700">Đăng nhập</a>}
+    {onRegister ? <button type="button" onClick={onRegister} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-md shadow-indigo-600/15 transition hover:bg-indigo-700">Đăng ký</button> : <a href="/register" className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold !text-white shadow-md shadow-indigo-600/15 transition hover:bg-indigo-700">Đăng ký</a>}
   </div>;
 
   function logout() {

@@ -67,6 +67,17 @@ router.get('/layers/:id/features', asyncRoute(async (req, res) => {
   res.json({ ok: true, data: rows[0].collection });
 }));
 
+router.get('/layers/:id/boundary', asyncRoute(async (req, res) => {
+  const id = number(req.params.id, 'id', { min: 1 });
+  const layer = await pool.query('SELECT id,layer_type FROM reference_layers WHERE id=$1', [id]);
+  if (!layer.rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy lớp dữ liệu.' } });
+  if (layer.rows[0].layer_type !== 'study_area') return res.status(400).json({ ok: false, error: { code: 'INVALID_LAYER', message: 'Chỉ có thể gộp ranh giới lớp khu vực.' } });
+  const { rows } = await pool.query(`SELECT ST_AsGeoJSON(
+      ST_CollectionExtract(ST_UnaryUnion(ST_Collect(geom)),3)
+    )::json AS geometry FROM reference_features WHERE layer_id=$1`, [id]);
+  res.json({ ok: true, data: rows[0]?.geometry ? { type: 'Feature', properties: {}, geometry: rows[0].geometry } : null });
+}));
+
 router.post('/layers', requireRole('Admin'), asyncRoute(async (req, res) => {
   const { name, layer_type: layerType, source, is_synthetic: isSynthetic = false, feature_collection: collection } = req.body || {};
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) throw Object.assign(new Error('Tên lớp bắt buộc, tối đa 120 ký tự.'), { status: 400 });

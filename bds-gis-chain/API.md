@@ -76,9 +76,9 @@ Upload with `PUT /api/properties/:id/attachments/image` or `/document`. Send the
 | GET | `/account/recent` | List recently viewed properties for the current account |
 | PUT | `/account/recent/:code` | Record a property view |
 | POST | `/account/recent/merge` | Merge up to 100 guest recent codes after sign-in |
-| GET | `/geocode?q=...` | Explicit address lookup through Nominatim |
+| GET | `/geocode?q=...` | Explicit address lookup through Nominatim; returns up to five candidate places |
 
-Saved/recent endpoints require a bearer token. Guest recent codes live only in that browser's localStorage. The geocoder sends no autocomplete requests; its public Nominatim use is rate-limited in-process.
+Saved/recent endpoints require a bearer token. Guest recent codes live only in that browser's localStorage. The geocoder sends no autocomplete requests; its public Nominatim use is rate-limited in-process. The map search suggests local property records while typing and calls the geocoder only after an explicit search submission when no property record matches.
 
 ## Reference layers and boundary validation
 
@@ -86,6 +86,7 @@ Saved/recent endpoints require a bearer token. Guest recent codes live only in t
 |---|---|---|
 | GET | `/gis/layers` | List configured reference layers and feature counts |
 | GET | `/gis/layers/:id/features` | Return one layer as a GeoJSON FeatureCollection |
+| GET | `/gis/layers/:id/boundary` | Dissolve a `study_area` layer to one province/city outline |
 | POST | `/gis/layers` | Import a reference GeoJSON layer (Admin; up to 1,000 features) |
 | DELETE | `/gis/layers/:id` | Remove a reference layer (Admin) |
 | POST | `/gis/validate-boundary` | Check a proposed polygon against configured layers and existing parcels |

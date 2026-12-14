@@ -2,7 +2,6 @@ import React from 'react';
 import './index.css';
 import GISMapPage from './pages/GISMapPage.jsx';
 import PropertyManagementPage from './pages/PropertyManagementPage.jsx';
-import AuthPage from './pages/AuthPage.jsx';
 import ApiDocsPage from './pages/ApiDocsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import MainNavigation from './components/MainNavigation.jsx';
@@ -157,6 +156,8 @@ function ComingSoon({ path }) {
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
   if (path === '/' || path === '/gis') return <GISMapPage />;
+  if (path === '/login') return <GISMapPage initialAuthMode="login" />;
+  if (path === '/register') return <GISMapPage initialAuthMode="register" />;
   if (path === '/my-properties') return <PersonalPropertiesPage kind="mine" />;
   if (path === '/saved') return <PersonalPropertiesPage kind="saved" />;
   if (path === '/recent') return <PersonalPropertiesPage kind="recent" />;
@@ -167,8 +168,6 @@ export default function App() {
     return <PropertyManagementPage detailCode={detailCode} />;
   }
   if (path === '/dashboard') return <DashboardPage />;
-  if (path === '/login') return <AuthPage initialMode="login" />;
-  if (path === '/register') return <AuthPage initialMode="register" />;
   if (path === '/api-docs') return <ApiDocsPage />;
   if (path === '/profile') return <ProfilePage />;
   if (path === '/verify') return <VerifyPage />;

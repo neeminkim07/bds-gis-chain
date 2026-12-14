@@ -2,8 +2,15 @@ import React, { useEffect, useState } from 'react';
 import MainNavigation from '../components/MainNavigation.jsx';
 import { fetchCurrentUser, getAuthToken, saveAuthSession } from '../lib/authSession.js';
 
-function initialLetters(username = '') {
-  return username.slice(0, 2).toUpperCase() || 'GC';
+function initials(username = '') {
+  const parts = username.trim().split(/[\s._-]+/).filter(Boolean);
+  return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : username.slice(0, 2)).toUpperCase() || 'GC';
+}
+
+function roleLabel(role) {
+  if (role === 'Admin') return 'Quản trị viên';
+  if (role === 'User') return 'Người dùng';
+  return role || 'Người dùng';
 }
 
 export default function ProfilePage() {
@@ -60,7 +67,7 @@ export default function ProfilePage() {
       setForm({ username: nextUser.username || '', email: nextUser.email || '' });
       saveAuthSession(token, nextUser);
       setEditing(false);
-      setMessage({ ok: true, text: data?.message || 'Đã cập nhật hồ sơ.' });
+      setMessage({ ok: true, text: data?.message || 'Thông tin tài khoản đã được cập nhật.' });
     } catch (error) {
       setMessage({ ok: false, text: error.message || 'Không gọi được API cập nhật hồ sơ.' });
     } finally {
@@ -68,46 +75,83 @@ export default function ProfilePage() {
     }
   }
 
-  return <main className="min-h-screen bg-canvas text-slate-100">
+  const token = getAuthToken();
+
+  return <main className="min-h-screen bg-canvas text-slate-100 profile-page">
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-7 lg:px-10">
       <MainNavigation />
 
-      <section className="mt-7">
-        <h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Thông tin cá nhân</h1>
-        <p className="mt-2 text-sm text-slate-400">Xem và chỉnh sửa thông tin gắn với tài khoản GIS-CHAIN.</p>
+      <section className="profile-heading">
+        <div>
+          <span className="profile-eyebrow">TÀI KHOẢN CỦA BẠN</span>
+          <h1>Hồ sơ cá nhân</h1>
+          <p>Quản lý thông tin đăng nhập và tìm nhanh những khu vực bạn thường dùng.</p>
+        </div>
+        <a className="profile-map-link" href="/gis"><span aria-hidden="true">⌖</span> Mở bản đồ</a>
       </section>
 
-      {loading ? <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8 text-sm text-slate-400">Đang tải thông tin tài khoản…</div>
-        : !profile ? <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8">
-          <h2 className="text-lg font-medium text-white">{getAuthToken() ? 'Không tải được hồ sơ' : 'Cần đăng nhập'}</h2>
-          <p className="mt-2 text-sm text-slate-400">{getAuthToken() ? 'Không lấy được thông tin từ API. Kiểm tra backend hoặc phiên đăng nhập rồi thử lại.' : 'Đăng nhập để xem và chỉnh sửa thông tin tài khoản.'}</p>
-          {message && <p role="alert" className="mt-3 text-xs text-amber-100/80">{message.text}</p>}
-          {getAuthToken() ? <button type="button" onClick={() => { setLoading(true); setMessage(null); setLoadAttempt((attempt) => attempt + 1); }} className="mt-5 inline-flex rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Thử tải lại</button> : <a href="/login" className="mt-5 inline-flex rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Đăng nhập</a>}
+      {loading ? <section className="profile-state-card" aria-live="polite"><span className="profile-state-icon">…</span><div><h2>Đang tải hồ sơ</h2><p>Chờ một chút, chúng tôi đang lấy thông tin tài khoản của bạn.</p></div></section>
+        : !profile ? <section className="profile-state-card profile-state-error">
+          <span className="profile-state-icon" aria-hidden="true">i</span>
+          <div className="profile-state-copy">
+            <h2>{token ? 'Chưa tải được hồ sơ' : 'Bạn cần đăng nhập'}</h2>
+            <p>{token ? 'Có thể kết nối đang gián đoạn. Thử tải lại để tiếp tục quản lý tài khoản.' : 'Đăng nhập để xem thông tin tài khoản và các hồ sơ đã lưu.'}</p>
+            {message && <p role="alert" className="profile-message is-error">{message.text}</p>}
+            {token ? <button type="button" className="profile-primary-button" onClick={() => { setLoading(true); setMessage(null); setLoadAttempt((attempt) => attempt + 1); }}>Thử tải lại</button> : <a className="profile-primary-button" href="/login">Đăng nhập</a>}
+          </div>
         </section>
-          : <section className="mt-8 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70">
-            <div className="flex flex-wrap items-center gap-5 border-b border-white/[0.07] p-6 sm:p-8">
-              <span className="grid h-20 w-20 place-items-center rounded-3xl border border-indigo-200/20 bg-indigo-300/10 text-2xl font-semibold text-indigo-100">{initialLetters(profile.username)}</span>
-              <div><h2 className="text-xl font-medium text-white">{profile.username}</h2><p className="mt-1 text-sm text-slate-400">{profile.email || 'Chưa thêm email'}</p><span className="mt-3 inline-flex rounded-full border border-white/[0.1] px-2.5 py-1 text-[11px] text-slate-400">Vai trò: {profile.role || 'User'}</span></div>
-              {!editing && <button type="button" onClick={() => { setForm({ username: profile.username || '', email: profile.email || '' }); setMessage(null); setEditing(true); }} className="ml-auto rounded-lg border border-white/[0.1] px-3.5 py-2.5 text-sm text-slate-200 transition hover:border-indigo-200/30 hover:text-white">Chỉnh sửa hồ sơ</button>}
-            </div>
-
-            <div className="p-6 sm:p-8">
-              <div>
-                <div className="flex items-center justify-between"><h3 className="text-sm font-medium text-white">Thông tin tài khoản</h3>{!editing && <span className="text-[11px] text-slate-600">ID: {profile.id ?? '—'}</span>}</div>
-                {editing ? <form onSubmit={saveProfile} className="mt-5 space-y-4">
-                  <label className="block text-xs text-slate-400">Tên đăng nhập<input required minLength={3} maxLength={50} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b0e14] px-4 py-3 text-sm text-white outline-none focus:border-indigo-300/50" /></label>
-                  <label className="block text-xs text-slate-400">Email (không bắt buộc)<input type="email" maxLength={254} value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} placeholder="ten@example.com" className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b0e14] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
-                  <div className="flex flex-wrap gap-2 pt-1"><button disabled={saving} type="submit" className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200 disabled:opacity-60">{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button><button type="button" onClick={() => { setEditing(false); setMessage(null); }} className="rounded-lg border border-white/[0.1] px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.04]">Hủy</button></div>
-                </form> : <dl className="mt-5 space-y-4">
-                  <div className="border-b border-white/[0.06] pb-3"><dt className="text-xs text-slate-500">Tên đăng nhập</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.username}</dd></div>
-                  <div className="border-b border-white/[0.06] pb-3"><dt className="text-xs text-slate-500">Email</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.email || 'Chưa cập nhật'}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Quyền truy cập</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.role || 'User'}</dd></div>
-                </dl>}
-                {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-lg border px-3 py-2.5 text-xs leading-5 ${message.ok ? 'border-emerald-200/15 bg-emerald-200/[0.04] text-emerald-100/80' : 'border-amber-200/15 bg-amber-200/[0.04] text-amber-100/80'}`}>{message.text}</p>}
+          : <>
+            <section className="profile-welcome-card">
+              <span className="profile-avatar" aria-hidden="true">{initials(profile.username)}</span>
+              <div className="profile-welcome-copy">
+                <span className="profile-welcome-label">TÀI KHOẢN GIS-CHAIN</span>
+                <h2>{profile.username}</h2>
+                <p>{profile.email || 'Bạn chưa thêm địa chỉ email'}</p>
               </div>
+              <span className="profile-role-chip"><i aria-hidden="true" />{roleLabel(profile.role)}</span>
+              {!editing && <button type="button" className="profile-edit-button" onClick={() => { setForm({ username: profile.username || '', email: profile.email || '' }); setMessage(null); setEditing(true); }}>Chỉnh sửa thông tin</button>}
+            </section>
 
+            <div className="profile-content-grid">
+              <section className="profile-info-card">
+                <div className="profile-card-heading">
+                  <span className="profile-card-icon" aria-hidden="true">◎</span>
+                  <div><h2>Thông tin tài khoản</h2><p>Thông tin này giúp bạn nhận diện tài khoản khi sử dụng hệ thống.</p></div>
+                </div>
+                {editing ? <form onSubmit={saveProfile} className="profile-form">
+                  <label>Tên đăng nhập <span>Bắt buộc</span>
+                    <input required minLength={3} maxLength={50} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} autoComplete="username" />
+                    <small>Dùng tên dễ nhớ, tối thiểu 3 ký tự.</small>
+                  </label>
+                  <label>Email <span className="optional">Không bắt buộc</span>
+                    <input type="email" maxLength={254} value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} placeholder="ten@example.com" autoComplete="email" />
+                    <small>Email giúp mọi người nhận diện và liên hệ với bạn.</small>
+                  </label>
+                  <div className="profile-form-actions">
+                    <button disabled={saving} type="submit" className="profile-primary-button">{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
+                    <button type="button" className="profile-cancel-button" onClick={() => { setEditing(false); setMessage(null); }}>Hủy</button>
+                  </div>
+                </form> : <dl className="profile-details">
+                  <div><dt>Tên đăng nhập</dt><dd>{profile.username || 'Chưa cập nhật'}</dd></div>
+                  <div><dt>Email</dt><dd>{profile.email || 'Chưa thêm email'}{!profile.email && <span className="profile-inline-hint">Có thể bổ sung khi chỉnh sửa thông tin.</span>}</dd></div>
+                  <div><dt>Quyền sử dụng</dt><dd>{roleLabel(profile.role)}<span className="profile-inline-hint">Quyền truy cập các chức năng trong GIS-CHAIN.</span></dd></div>
+                  <div><dt>Mã tài khoản</dt><dd>{profile.id ?? '—'}<span className="profile-inline-hint">Mã này dùng để hệ thống nhận diện tài khoản.</span></dd></div>
+                </dl>}
+                {message && <p role={message.ok ? 'status' : 'alert'} className={`profile-message ${message.ok ? 'is-success' : 'is-error'}`}>{message.text}</p>}
+              </section>
+
+              <aside className="profile-guide-card">
+                <div className="profile-card-heading">
+                  <span className="profile-card-icon is-guide" aria-hidden="true">✳</span>
+                  <div><h2>Bắt đầu từ đâu?</h2><p>Ba lối tắt thường dùng trên GIS-CHAIN.</p></div>
+                </div>
+                <a className="profile-shortcut" href="/gis"><span className="shortcut-icon">⌖</span><span><strong>Khám phá bản đồ</strong><small>Tìm vị trí và xem hồ sơ trên bản đồ.</small></span><b aria-hidden="true">→</b></a>
+                <a className="profile-shortcut" href="/my-properties"><span className="shortcut-icon">▤</span><span><strong>Hồ sơ của tôi</strong><small>Xem các hồ sơ bạn đã đăng.</small></span><b aria-hidden="true">→</b></a>
+                <a className="profile-shortcut" href="/saved"><span className="shortcut-icon">♡</span><span><strong>Danh sách đã lưu</strong><small>Mở lại hồ sơ bạn quan tâm.</small></span><b aria-hidden="true">→</b></a>
+                <div className="profile-help-note"><span aria-hidden="true">i</span><p>Bạn có thể quay lại trang này bất cứ lúc nào từ menu avatar ở góc trên.</p></div>
+              </aside>
             </div>
-          </section>}
+          </>}
     </div>
   </main>;
 }

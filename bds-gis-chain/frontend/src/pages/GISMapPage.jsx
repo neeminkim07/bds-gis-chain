@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import AccountMenu from '../components/AccountMenu.jsx';
+import MapExplorerHeader from '../components/MapExplorerHeader.jsx';
+import AuthPage from './AuthPage.jsx';
 import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
@@ -55,6 +56,10 @@ function featureCenter(feature) {
   return layer.getBounds().getCenter();
 }
 
+function normalizeSearchText(value = '') {
+  return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase('vi').trim();
+}
+
 async function gisApi(path, signal, options = {}) {
   const token = getAuthToken();
   const response = await fetch(path, {
@@ -76,29 +81,34 @@ function FeatureBadge({ type }) {
   return <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] px-2 py-1 text-[11px] text-slate-400"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: typeColors[type] || '#94a3b8' }} />{typeLabels[type] || type}</span>;
 }
 
-export default function GISMapPage() {
-  return <ArcGISMapPage />;
+export default function GISMapPage({ initialAuthMode = null }) {
+  return <ArcGISMapPage initialAuthMode={initialAuthMode} />;
 }
 
-function ArcGISMapPage() {
+function ArcGISMapPage({ initialAuthMode }) {
   const mapNode = useRef(null);
   const mapRef = useRef(null);
   const searchMarker = useRef(null);
   const layerGroup = useRef(null);
   const analysisGroup = useRef(null);
   const referenceGroup = useRef(null);
+  const administrativeOutlineGroup = useRef(null);
   const basemapLayer = useRef(null);
   const [basemapMode, setBasemapMode] = useState('default');
+  const [authMode, setAuthMode] = useState(initialAuthMode);
   const [type, setType] = useState('all');
   const [query, setQuery] = useState('');
   const [addressSearch, setAddressSearch] = useState('');
   const [searchingAddress, setSearchingAddress] = useState(false);
   const [addressError, setAddressError] = useState('');
+  const [addressSearchOpen, setAddressSearchOpen] = useState(false);
+  const [placeSuggestions, setPlaceSuggestions] = useState([]);
   const [region, setRegion] = useState('');
+  const [selectedAdministrativeArea, setSelectedAdministrativeArea] = useState(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [selectedCode, setSelectedCode] = useState(() => new URLSearchParams(window.location.search).get('property') || '');
-  const [radiusKm, setRadiusKm] = useState(2);
+  const [radiusKm, setRadiusKm] = useState(null);
   const [analysisMode, setAnalysisMode] = useState(false);
   const [intersectsMode, setIntersectsMode] = useState(false);
   const [analysisCenter, setAnalysisCenter] = useState(null);
@@ -120,6 +130,11 @@ function ArcGISMapPage() {
   const [radiusDistances, setRadiusDistances] = useState(new Map());
   const [radiusLoading, setRadiusLoading] = useState(false);
   const [radiusError, setRadiusError] = useState('');
+
+  function closeAuthModal() {
+    setAuthMode(null);
+    if (['/login', '/register'].includes(window.location.pathname)) window.history.replaceState(null, '', '/');
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,42 +201,79 @@ function ArcGISMapPage() {
     const p = feature.properties;
     const matchesType = type === 'all' || p.type === type;
     const searchable = `${p.code} ${p.address} ${p.owner_name}`.toLocaleLowerCase('vi');
-    const matchesSpatial = analysisCenter
+    const matchesSpatial = analysisCenter && radiusKm
       ? radiusMatches === null || radiusMatches.has(p.code)
       : intersectsPolygon ? intersectsMatches === null || intersectsMatches.has(p.code) : true;
     return matchesType && matchesSpatial && searchable.includes(query.trim().toLocaleLowerCase('vi'));
-  }), [features, type, query, analysisCenter, radiusMatches, intersectsPolygon, intersectsMatches]);
+  }), [features, type, query, analysisCenter, radiusKm, radiusMatches, intersectsPolygon, intersectsMatches]);
   const selectedFeature = features.find((feature) => feature.properties.code === selectedCode);
+
+  const propertySuggestions = useMemo(() => {
+    const term = normalizeSearchText(addressSearch);
+    if (term.length < 2) return [];
+    return properties.map((property) => {
+      const code = normalizeSearchText(property.code);
+      const address = normalizeSearchText(property.address);
+      const owner = normalizeSearchText(property.owner_name);
+      const searchable = `${code} ${address} ${owner}`;
+      const rank = code === term || address === term ? 0
+        : code.startsWith(term) || address.startsWith(term) ? 1
+          : searchable.includes(term) ? 2 : -1;
+      return { property, rank };
+    }).filter((item) => item.rank >= 0)
+      .sort((a, b) => a.rank - b.rank || String(a.property.code).localeCompare(String(b.property.code), 'vi'))
+      .slice(0, 7)
+      .map((item) => item.property);
+  }, [properties, addressSearch]);
+
+  const administrativeLayer = referenceLayers.find((layer) => layer.layer_type === 'study_area' && /hà\s*nội/i.test(layer.name))
+    || referenceLayers.find((layer) => layer.layer_type === 'study_area');
 
   const regionOptions = useMemo(() => {
     const options = new Map();
-    referenceLayers.filter((layer) => layer.layer_type === 'study_area').forEach((layer) => layer.collection?.features?.forEach((feature) => {
+    administrativeLayer?.collection?.features?.forEach((feature) => {
       const props = feature.properties || {};
       const value = String(props.code || props.region_code || props.name || props.region_name || '').trim();
       const label = String(props.name || props.region_name || value).trim();
-      if (value) options.set(value, label);
-    }));
-    return [...options.entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
-  }, [referenceLayers]);
+      if (value) options.set(value, { label, feature });
+    });
+    return [...options.entries()].map(([value, item]) => [value, item.label, item.feature]).sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+  }, [administrativeLayer]);
 
-  async function submitAddress(event) {
-    event.preventDefault();
-    if (!addressSearch.trim()) return;
+  async function submitAddress(event, forcePlaceSearch = false) {
+    event?.preventDefault();
+    const term = normalizeSearchText(addressSearch);
+    if (term.length < 2) { setAddressError('Nhập ít nhất 2 ký tự để tìm hồ sơ hoặc địa chỉ.'); return; }
+    if (!forcePlaceSearch) {
+      const exactProperty = properties.find((property) => normalizeSearchText(property.code) === term || normalizeSearchText(property.address) === term);
+      if (exactProperty) {
+        selectPropertySuggestion(exactProperty);
+        return;
+      }
+      if (propertySuggestions.length) {
+        setAddressSearchOpen(true);
+        return;
+      }
+    }
+    setAddressSearchOpen(false);
     setSearchingAddress(true);
     setAddressError('');
     try {
       const body = await gisApi(`/api/geocode?q=${encodeURIComponent(addressSearch.trim())}`);
-      if (!body.data) { setAddressError('Không tìm thấy địa chỉ. Thử ghi thêm quận, huyện hoặc thành phố.'); return; }
-      const point = [body.data.lat, body.data.lon];
-      mapRef.current?.flyTo(point, 16, { duration: 0.7 });
-      searchMarker.current?.remove();
-      searchMarker.current = L.marker(point).addTo(mapRef.current).bindPopup(body.data.display_name).openPopup();
+      const results = Array.isArray(body.data) ? body.data : body.data ? [body.data] : [];
+      if (!results.length) { setAddressError('Không tìm thấy địa chỉ. Thử thêm quận, thành phố hoặc quốc gia.'); return; }
+      if (results.length === 1) {
+        selectPlaceSuggestion(results[0]);
+      } else {
+        setPlaceSuggestions(results);
+        setAddressSearchOpen(true);
+      }
     } catch (error) { setAddressError(error.message || 'Không thể tìm địa chỉ lúc này.'); }
     finally { setSearchingAddress(false); }
   }
 
   useEffect(() => {
-    if (!analysisCenter) {
+    if (!analysisCenter || !radiusKm) {
       setRadiusMatches(null);
       setRadiusDistances(new Map());
       setRadiusError('');
@@ -232,7 +284,7 @@ function ArcGISMapPage() {
     const params = new URLSearchParams({
       lon: String(analysisCenter.lng),
       lat: String(analysisCenter.lat),
-      radius_m: String(radiusKm * 1000),
+      radius_m: String(Number(radiusKm) * 1000),
     });
     setRadiusLoading(true);
     setRadiusError('');
@@ -308,8 +360,12 @@ function ArcGISMapPage() {
     layerGroup.current = L.featureGroup().addTo(map);
     analysisGroup.current = L.featureGroup().addTo(map);
     referenceGroup.current = L.featureGroup().addTo(map);
+    administrativeOutlineGroup.current = L.featureGroup().addTo(map);
     map.on('click', (event) => {
-      if (analysisModeRef.current) setAnalysisCenter(event.latlng);
+      if (analysisModeRef.current) {
+        setAnalysisCenter(event.latlng);
+        setAnalysisMode(false);
+      }
       if (intersectsModeRef.current) {
         setIntersectsPoints((points) => [...points, [event.latlng.lat, event.latlng.lng]]);
         setIntersectsPolygon(null);
@@ -324,6 +380,7 @@ function ArcGISMapPage() {
       layerGroup.current = null;
       analysisGroup.current = null;
       referenceGroup.current = null;
+      administrativeOutlineGroup.current = null;
     };
   }, []);
 
@@ -335,8 +392,8 @@ function ArcGISMapPage() {
     if (!group) return;
     group.clearLayers();
     if (analysisCenter) {
-      L.circle(analysisCenter, { radius: radiusKm * 1000, color: '#a5b4fc', weight: 2, dashArray: '6 6', fillColor: '#818cf8', fillOpacity: 0.08 }).addTo(group);
-      L.circleMarker(analysisCenter, { radius: 6, color: '#0b0e14', weight: 2, fillColor: '#c4b5fd', fillOpacity: 1 }).bindTooltip('Tâm vùng phân tích').addTo(group);
+      if (radiusKm) L.circle(analysisCenter, { radius: Number(radiusKm) * 1000, color: '#087151', weight: 3, dashArray: '8 5', fillColor: '#42a878', fillOpacity: 0.09 }).addTo(group);
+      L.circleMarker(analysisCenter, { radius: 7, color: '#ffffff', weight: 3, fillColor: '#087151', fillOpacity: 1 }).bindTooltip('Tâm tìm kiếm').addTo(group);
     }
     if (intersectsPoints.length >= 2) {
       const line = [...intersectsPoints, ...(intersectsPoints.length >= 3 ? [intersectsPoints[0]] : [])];
@@ -370,6 +427,18 @@ function ArcGISMapPage() {
       }).addTo(group);
     });
   }, [referenceLayers, hiddenReferenceLayers]);
+
+  useEffect(() => {
+    const group = administrativeOutlineGroup.current;
+    if (!group) return;
+    group.clearLayers();
+    const feature = selectedAdministrativeArea?.feature;
+    if (!feature) return;
+    L.geoJSON(feature, {
+      interactive: false,
+      style: { color: '#f97316', weight: 5, opacity: 1, fillColor: '#fb923c', fillOpacity: 0.1, dashArray: undefined },
+    }).addTo(group);
+  }, [selectedAdministrativeArea]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -411,7 +480,14 @@ function ArcGISMapPage() {
         },
         onEachFeature: (_item, layer) => {
           layer.bindPopup(popup);
-          layer.on('click', () => setSelectedCode(p.code));
+          layer.on('click', (event) => {
+            if (analysisModeRef.current) {
+              setAnalysisCenter(event.latlng);
+              setAnalysisMode(false);
+            } else {
+              setSelectedCode(p.code);
+            }
+          });
           layer.bindTooltip(p.code, {
             permanent: map.getZoom() >= 17,
             direction: 'center',
@@ -421,14 +497,21 @@ function ArcGISMapPage() {
       });
       polygon.addTo(group);
       const center = featureCenter(feature);
-      L.circleMarker(center, {
+      const parcelCenter = L.circleMarker(center, {
         radius: active ? 9 : 7,
         color: '#ffffff',
         weight: 2.5,
         fillColor: color,
         fillOpacity: 1,
         bubblingMouseEvents: false,
-      }).bindPopup(popup).addTo(group);
+      }).bindPopup(popup);
+      parcelCenter.on('click', (event) => {
+        if (!analysisModeRef.current) return;
+        L.DomEvent.stopPropagation(event);
+        setAnalysisCenter(event.latlng);
+        setAnalysisMode(false);
+      });
+      parcelCenter.addTo(group);
     });
 
     const syncParcelLabels = () => {
@@ -447,11 +530,11 @@ function ArcGISMapPage() {
 
     if (filtered.length) {
       const visibleBounds = group.getBounds();
-      if (visibleBounds.isValid() && !selectedCode) map.fitBounds(visibleBounds.pad(0.12), { maxZoom: 17 });
+      if (visibleBounds.isValid() && !selectedCode && !selectedAdministrativeArea && !analysisCenter) map.fitBounds(visibleBounds.pad(0.12), { maxZoom: 17 });
     }
 
     return () => map.off('zoomend', syncParcelLabels);
-  }, [filtered, selectedCode]);
+  }, [filtered, selectedCode, selectedAdministrativeArea, analysisCenter]);
 
   useEffect(() => {
     const feature = filtered.find((item) => item.properties.code === selectedCode);
@@ -498,6 +581,85 @@ function ArcGISMapPage() {
     if (map) map.flyTo(center, Math.max(map.getZoom(), 17), { duration: 0.55 });
   }
 
+  function selectPropertySuggestion(property) {
+    setAddressSearch(String(property.code));
+    setAddressSearchOpen(false);
+    setAddressError('');
+    setPlaceSuggestions([]);
+    setType('all');
+    setRegion('');
+    setSelectedAdministrativeArea(null);
+    setQuery('');
+    setAnalysisMode(false);
+    setAnalysisCenter(null);
+    setIntersectsMode(false);
+    setIntersectsPoints([]);
+    setIntersectsPolygon(null);
+    setIntersectsMatches(null);
+    searchMarker.current?.remove();
+    const feature = features.find((item) => item.properties.code === property.code);
+    if (feature) selectFeature(feature);
+    else window.location.assign(`/properties/${encodeURIComponent(property.code)}`);
+  }
+
+  function handleWardChange(value) {
+    setRegion(value);
+    setSelectedCode('');
+    const option = regionOptions.find(([code]) => code === value);
+    if (value && option) {
+      setSelectedAdministrativeArea({ kind: 'ward', feature: option[2] });
+      const bounds = L.geoJSON(option[2]).getBounds();
+      if (bounds.isValid()) mapRef.current?.flyTo(bounds.getCenter(), 14, { duration: 1.1 });
+    } else {
+      setSelectedAdministrativeArea(null);
+    }
+  }
+
+  function flyToWard() {
+    const feature = selectedAdministrativeArea?.feature;
+    if (!feature) return;
+    const bounds = L.geoJSON(feature).getBounds();
+    if (bounds.isValid()) mapRef.current?.flyToBounds(bounds.pad(0.14), { maxZoom: 14, duration: 1.1 });
+  }
+
+  function chooseRadiusCenter() {
+    setAnalysisMode((current) => !current);
+    setIntersectsMode(false);
+    setIntersectsPoints([]);
+    setIntersectsPolygon(null);
+    setIntersectsMatches(null);
+    setIntersectsError('');
+  }
+
+  function updateRadius(value) {
+    setRadiusKm(value);
+    if (value && analysisCenter) {
+      const bounds = L.circle(analysisCenter, { radius: Number(value) * 1000 }).getBounds();
+      if (bounds.isValid()) mapRef.current?.fitBounds(bounds.pad(0.16), { maxZoom: 16, animate: true });
+    }
+  }
+
+  function clearRadiusSearch() {
+    setAnalysisMode(false);
+    setAnalysisCenter(null);
+    setRadiusKm(null);
+    setRadiusMatches(null);
+    setRadiusDistances(new Map());
+    setRadiusError('');
+  }
+
+  function selectPlaceSuggestion(place) {
+    const point = [place.lat, place.lon];
+    setSelectedCode('');
+    setPlaceSuggestions([]);
+    setAddressSearch(place.display_name);
+    setAddressSearchOpen(false);
+    setAddressError('');
+    mapRef.current?.flyTo(point, 16, { duration: 0.7 });
+    searchMarker.current?.remove();
+    searchMarker.current = L.marker(point).addTo(mapRef.current).bindPopup(place.display_name).openPopup();
+  }
+
   function showArchipelagoRegion() {
     setAnalysisMode(false);
     setAnalysisCenter(null);
@@ -520,16 +682,38 @@ function ArcGISMapPage() {
   }
 
   return (
-    <main className="map-explorer min-h-screen bg-canvas text-slate-100">
-      <header className="map-explorer-toolbar">
-        <a className="map-explorer-brand" href="/" aria-label="GIS Chain - Bản đồ"><span className="map-brand-mark">GIS</span><strong>GIS·CHAIN</strong></a>
-        <form className="map-address-search" onSubmit={submitAddress}><input value={addressSearch} onChange={(event) => setAddressSearch(event.target.value)} placeholder="Tìm địa chỉ bất kỳ…" aria-label="Tìm và di chuyển bản đồ đến địa chỉ"/><button type="submit" disabled={searchingAddress}>{searchingAddress ? 'Đang tìm…' : 'Tìm'}</button></form>
-        <select value={type} onChange={(event) => setType(event.target.value)} aria-label="Lọc loại hình đất"><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-        <select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Lọc xã phường Hà Nội 2025"><option value="">Tất cả xã/phường</option>{regionOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        <div className="map-radius-control"><button type="button" aria-pressed={analysisMode} onClick={() => { const next = !analysisMode; setAnalysisMode(next); setIntersectsMode(false); setAnalysisCenter(null); }}>{analysisMode ? 'Chọn tâm trên bản đồ' : 'Tìm trong bán kính'}</button>{analysisMode && <select aria-label="Bán kính tìm kiếm" value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))}><option value={0.5}>500 m</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={5}>5 km</option><option value={10}>10 km</option></select>}</div>
-        <AccountMenu />
-      </header>
+    <main className="map-explorer min-h-screen bg-canvas text-slate-100" data-map-picking={analysisMode || intersectsMode ? 'true' : undefined}>
+      <MapExplorerHeader
+        addressSearch={addressSearch}
+        onAddressSearchChange={(value) => { setAddressSearch(value); setAddressSearchOpen(true); setAddressError(''); setPlaceSuggestions([]); if (!value) searchMarker.current?.remove(); }}
+        onAddressSubmit={submitAddress}
+        searchingAddress={searchingAddress}
+        propertySuggestions={propertySuggestions}
+        placeSuggestions={placeSuggestions}
+        suggestionsOpen={addressSearchOpen}
+        onSelectProperty={selectPropertySuggestion}
+        onSelectPlace={selectPlaceSuggestion}
+        onSearchFocus={() => setAddressSearchOpen(true)}
+        onSearchKeyDown={(event) => { if (event.key === 'Escape') setAddressSearchOpen(false); }}
+        type={type}
+        typeLabels={typeLabels}
+        onTypeChange={setType}
+        radiusKm={radiusKm}
+        onRadiusChange={updateRadius}
+        analysisCenter={analysisCenter}
+        analysisMode={analysisMode}
+        onChooseRadiusCenter={chooseRadiusCenter}
+        onClearRadiusSearch={clearRadiusSearch}
+        region={region}
+        regionOptions={regionOptions}
+        onRegionChange={handleWardChange}
+        onCommitWard={flyToWard}
+        onLogin={() => setAuthMode('login')}
+        onRegister={() => setAuthMode('register')}
+      />
       {addressError && <div className="map-search-error" role="status">{addressError}<button onClick={() => setAddressError('')} aria-label="Đóng">×</button></div>}
+      {analysisMode && <div className="map-radius-hint" role="status"><span><strong>{analysisCenter ? 'Chọn tâm mới' : 'Chọn tâm tìm kiếm'}</strong><small>Bấm một điểm trên bản đồ để đặt tâm vòng tròn.</small></span><button type="button" onClick={() => setAnalysisMode(false)} aria-label="Hủy chọn tâm">Hủy</button></div>}
+      {analysisCenter && !analysisMode && <div className="map-radius-status" role="status"><i />{radiusKm ? <><strong>{distanceFormat.format(radiusKm)} km</strong><span>· {radiusLoading ? 'Đang tìm hồ sơ…' : radiusError || `${radiusMatches?.size || 0} hồ sơ trong vùng`}</span></> : <span>Đã chọn tâm · Chọn bán kính để tìm</span>}</div>}
       {apiError && <div className="map-search-error" role="status">{apiError}<a href="/login">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)}>Thử lại</button></div>}
 
         <section className="gis-workbench grid gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
@@ -542,8 +726,8 @@ function ArcGISMapPage() {
                   <button type="button" aria-pressed={analysisMode} onClick={() => { const next = !analysisMode; setAnalysisMode(next); setIntersectsMode(false); setAnalysisCenter(null); setIntersectsPoints([]); setIntersectsPolygon(null); setIntersectsMatches(null); }} className={`rounded-md px-2 py-2 text-[11px] ${analysisMode ? 'bg-indigo-300 text-slate-950' : 'border border-white/10 text-slate-300 hover:text-white'}`}>{analysisMode ? 'Chọn tâm trên bản đồ…' : 'Tìm theo bán kính'}</button>
                   <button type="button" aria-pressed={intersectsMode} onClick={() => { const next = !intersectsMode; setIntersectsMode(next); setAnalysisMode(false); setAnalysisCenter(null); setIntersectsPoints([]); setIntersectsPolygon(null); setIntersectsMatches(null); setIntersectsError(''); }} className={`rounded-md px-2 py-2 text-[11px] ${intersectsMode ? 'bg-cyan-200 text-slate-950' : 'border border-white/10 text-slate-300 hover:text-white'}`}>{intersectsMode ? 'Đang vẽ vùng…' : 'Vẽ vùng tìm thửa'}</button>
                 </div>
-                {analysisMode && <label className="mt-3 flex items-center justify-between gap-3 text-[11px] text-slate-500">Bán kính<select value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))} className="rounded-md border border-white/[0.09] bg-[#0b0e14] px-2 py-1.5 text-xs text-slate-200"><option value={0.5}>500 m</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={5}>5 km</option><option value={10}>10 km</option></select></label>}
-                {analysisMode && (analysisCenter ? <p className="mt-2 text-[10px] leading-4 text-slate-500">{radiusLoading ? 'Đang truy vấn PostGIS…' : radiusError || `${radiusMatches?.size || 0} hồ sơ trong bán kính ${distanceFormat.format(radiusKm)} km từ PostGIS; ${filtered.length} hồ sơ khớp bộ lọc.`}</p> : <p className="mt-2 text-[10px] leading-4 text-slate-500">Bấm lên bản đồ để chọn tâm tìm kiếm.</p>)}
+                {analysisMode && <label className="mt-3 flex items-center justify-between gap-3 text-[11px] text-slate-500">Bán kính<select value={radiusKm ?? ''} onChange={(event) => updateRadius(event.target.value ? Number(event.target.value) : null)} className="rounded-md border border-white/[0.09] bg-[#0b0e14] px-2 py-1.5 text-xs text-slate-200"><option value="">Chọn tâm trước</option><option value={0.5}>500 m</option><option value={1}>1 km</option><option value={2}>2 km</option><option value={5}>5 km</option></select></label>}
+                {analysisMode && (analysisCenter && radiusKm ? <p className="mt-2 text-[10px] leading-4 text-slate-500">{radiusLoading ? 'Đang truy vấn PostGIS…' : radiusError || `${radiusMatches?.size || 0} hồ sơ trong bán kính ${distanceFormat.format(radiusKm)} km từ PostGIS; ${filtered.length} hồ sơ khớp bộ lọc.`}</p> : <p className="mt-2 text-[10px] leading-4 text-slate-500">Bấm lên bản đồ để chọn tâm tìm kiếm.</p>)}
                 {intersectsMode && <><p className="mt-2 text-[10px] leading-4 text-slate-500">Bấm ít nhất 3 điểm để vẽ polygon, sau đó tìm các thửa giao với vùng đó ({intersectsPoints.length} điểm).</p><div className="mt-2 flex gap-2"><button type="button" disabled={!intersectsPoints.length || intersectsPolygon} onClick={() => setIntersectsPoints((points) => points.slice(0, -1))} className="rounded-md border border-white/10 px-2 py-1.5 text-[10px] text-slate-300 disabled:opacity-40">Lùi 1 điểm</button><button type="button" disabled={intersectsPoints.length === 0} onClick={() => { setIntersectsPoints([]); setIntersectsPolygon(null); setIntersectsMatches(null); setIntersectsError(''); }} className="rounded-md border border-white/10 px-2 py-1.5 text-[10px] text-slate-300 disabled:opacity-40">Xóa vùng</button><button type="button" disabled={intersectsPoints.length < 3 || intersectsLoading} onClick={() => { const ring = intersectsPoints.map(([lat, lng]) => [lng, lat]); ring.push(ring[0]); setIntersectsPolygon({ type: 'Polygon', coordinates: [ring] }); setSelectedCode(''); }} className="ml-auto rounded-md bg-cyan-200 px-2 py-1.5 text-[10px] font-medium text-slate-950 disabled:opacity-40">{intersectsLoading ? 'Đang tìm…' : 'Tìm thửa giao vùng'}</button></div>{intersectsPolygon && <p className="mt-2 text-[10px] leading-4 text-slate-500">{intersectsLoading ? 'Đang truy vấn PostGIS…' : intersectsError || `${intersectsMatches?.size || 0} thửa giao với vùng; ${filtered.length} thửa khớp bộ lọc.`}</p>}</>}
               </div>
               <input value={query} onChange={(event) => { setQuery(event.target.value); setSelectedCode(''); }} placeholder="Tìm mã, địa chỉ, chủ hồ sơ..." className="mt-4 w-full rounded-lg border border-white/[0.09] bg-[#0b0e14] px-3 py-2.5 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-indigo-300/40" aria-label="Tìm thửa đất" />
@@ -565,8 +749,18 @@ function ArcGISMapPage() {
           </aside>
 
           <div className="order-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e14] lg:order-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-2"><div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400"><span className="h-2 w-2 rounded-full bg-indigo-300" />Ranh giới thửa <span className="mx-1 text-slate-700">·</span><span className="h-2 w-2 rounded-full border border-slate-950 bg-cyan-200" />Tâm ước tính</div><div className="flex flex-wrap items-center gap-3"><div role="group" aria-label="Chế độ bản đồ" className="inline-flex rounded-lg border border-white/[0.1] bg-[#0b0e14] p-0.5"><button type="button" aria-pressed={basemapMode === 'default'} onClick={() => setBasemapMode('default')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'default' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Mặc định</button><button type="button" aria-pressed={basemapMode === 'satellite'} onClick={() => setBasemapMode('satellite')} className={`rounded-md px-3 py-1.5 text-xs transition ${basemapMode === 'satellite' ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Vệ tinh</button></div><span className="text-[11px] text-slate-600">Bấm thửa để xem hồ sơ</span></div></div>
-            <div ref={mapNode} className={`h-[55vh] min-h-[420px] w-full bg-[#171b24] sm:h-[62vh] lg:h-[calc(100vh-250px)] lg:min-h-[560px] ${analysisMode || intersectsMode ? 'cursor-crosshair' : ''}`} aria-label="Bản đồ GIS các bất động sản" />
+            <div className="map-map-controls" aria-label="Công cụ bản đồ">
+              <div className="map-map-legend" aria-label="Chú giải bản đồ">
+                <span><i className="map-legend-parcel" />Ranh giới thửa</span>
+                <span><i className="map-legend-center" />Tâm ước tính</span>
+              </div>
+              <div className="map-controls-divider" />
+              <div className="map-basemap-switch" role="group" aria-label="Chế độ bản đồ">
+                <button type="button" aria-pressed={basemapMode === 'default'} onClick={() => setBasemapMode('default')}>Mặc định</button>
+                <button type="button" aria-pressed={basemapMode === 'satellite'} onClick={() => setBasemapMode('satellite')}>Vệ tinh</button>
+              </div>
+            </div>
+            <div ref={mapNode} className="h-[55vh] min-h-[420px] w-full bg-[#171b24] sm:h-[62vh] lg:h-[calc(100vh-250px)] lg:min-h-[560px]" aria-label="Bản đồ GIS các bất động sản" />
           </div>
 
           {selectedFeature && <aside className="gis-detail-panel" aria-label={`Chi tiết hồ sơ ${selectedFeature.properties.code}`}>
@@ -591,6 +785,7 @@ function ArcGISMapPage() {
           </aside>}
         </section>
       <nav className="map-footer-links" aria-label="Thông tin"><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách, bảo mật</a><a href="/help">Hướng dẫn sử dụng</a><a href="/contact">Liên hệ</a><span>Địa chỉ: Nominatim · © OpenStreetMap</span></nav>
+      {authMode && <AuthPage key={authMode} initialMode={authMode} onClose={closeAuthModal} />}
     </main>
   );
 }
