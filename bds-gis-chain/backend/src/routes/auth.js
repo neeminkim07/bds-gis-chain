@@ -62,7 +62,7 @@ router.post('/login', async (req, res, next) => {
 
   try {
     const { rows } = await pool.query(
-      `SELECT id, username, email, password_hash, role, is_active
+      `SELECT id, username, email, to_jsonb(users)->>'avatar_data' AS avatar_data, password_hash, role, is_active
        FROM users
        WHERE lower(username) = lower($1) OR lower(email) = lower($1)
        LIMIT 1`,
@@ -76,7 +76,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     const token = createToken(user);
-    const safeUser = { id: user.id, username: user.username, email: user.email, role: user.role };
+    const safeUser = { id: user.id, username: user.username, email: user.email, avatar_data: user.avatar_data, role: user.role };
     return res.json({
       ok: true,
       message: 'Đăng nhập thành công',
@@ -94,7 +94,8 @@ router.post('/login', async (req, res, next) => {
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const { rows } = await pool.query('SELECT id,username,email,role,wallet_address,is_active,created_at FROM users WHERE id=$1', [req.user.sub]);
+    const { rows } = await pool.query(`SELECT id,username,email,to_jsonb(users)->>'avatar_data' AS avatar_data,role,wallet_address,is_active,created_at
+      FROM users WHERE id=$1`, [req.user.sub]);
     if (!rows[0]) return res.status(401).json({ ok: false, message: 'Tài khoản không còn tồn tại', error: { code: 'UNAUTHORIZED', message: 'Tài khoản không còn tồn tại' } });
     return res.json({ ok: true, data: { user: rows[0] } });
   } catch (error) { return next(error); }
@@ -111,7 +112,7 @@ router.patch('/me', requireAuth, async (req, res, next) => {
 
   try {
     const { rows } = await pool.query(`UPDATE users SET username=$2,email=CASE WHEN $4 THEN $3 ELSE email END WHERE id=$1
-      RETURNING id,username,email,role,wallet_address,is_active,created_at`, [req.user.sub, username, email, updateEmail]);
+      RETURNING id,username,email,to_jsonb(users)->>'avatar_data' AS avatar_data,role,wallet_address,is_active,created_at`, [req.user.sub, username, email, updateEmail]);
     if (!rows[0]) return res.status(404).json({ ok: false, message: 'Không tìm thấy tài khoản', error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài khoản' } });
     return res.json({ ok: true, message: 'Đã cập nhật hồ sơ', data: { user: rows[0] } });
   } catch (error) {
@@ -122,6 +123,41 @@ router.patch('/me', requireAuth, async (req, res, next) => {
     }
     return next(error);
   }
+});
+
+router.patch('/me/avatar', requireAuth, async (req, res, next) => {
+  const avatar = req.body?.avatar;
+  if (avatar !== null && typeof avatar !== 'string') return invalid(res, 'Ảnh đại diện không hợp lệ');
+  if (typeof avatar === 'string') {
+    const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(avatar);
+    if (!match) return invalid(res, 'Ảnh đại diện phải là PNG, JPG hoặc WebP');
+    const bytes = Buffer.from(match[2], 'base64');
+    if (!bytes.length || bytes.length > 2 * 1024 * 1024) return invalid(res, 'Ảnh đại diện tối đa 2 MB');
+  }
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT');
+    const { rows } = await pool.query(`UPDATE users SET avatar_data=$2 WHERE id=$1
+      RETURNING id,username,email,avatar_data,role,wallet_address,is_active,created_at`, [req.user.sub, avatar]);
+    if (!rows[0]) return res.status(404).json({ ok: false, message: 'Không tìm thấy tài khoản', error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài khoản' } });
+    return res.json({ ok: true, message: avatar ? 'Đã cập nhật ảnh đại diện' : 'Đã xóa ảnh đại diện', data: { user: rows[0] } });
+  } catch (error) { return next(error); }
+});
+
+router.patch('/me/password', requireAuth, async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX) {
+    return invalid(res, `Cần mật khẩu hiện tại và mật khẩu mới dài từ ${PASSWORD_MIN} đến ${PASSWORD_MAX} ký tự`);
+  }
+  try {
+    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id=$1', [req.user.sub]);
+    if (!rows[0]) return res.status(404).json({ ok: false, message: 'Không tìm thấy tài khoản', error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài khoản' } });
+    if (!await verifyPassword(currentPassword, rows[0].password_hash)) {
+      return res.status(400).json({ ok: false, message: 'Mật khẩu hiện tại không chính xác', error: { code: 'CURRENT_PASSWORD_INVALID', message: 'Mật khẩu hiện tại không chính xác' } });
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [req.user.sub, passwordHash]);
+    return res.json({ ok: true, message: 'Đã đổi mật khẩu thành công' });
+  } catch (error) { return next(error); }
 });
 
 module.exports = router;

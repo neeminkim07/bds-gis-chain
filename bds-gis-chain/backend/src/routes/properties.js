@@ -52,6 +52,17 @@ function validateGeometry(geometry, name = 'geometry') {
   if (!positions) throw badRequest(`${name} không có tọa độ`);
 }
 
+function validatePoint(location) {
+  if (location == null) return;
+  if (location.type !== 'Point' || !Array.isArray(location.coordinates) || location.coordinates.length < 2) {
+    throw badRequest('location phải là GeoJSON Point');
+  }
+  const [longitude, latitude] = location.coordinates;
+  if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
+    throw badRequest('location cần tọa độ [kinh độ, vĩ độ] hợp lệ trong EPSG:4326');
+  }
+}
+
 function readProperty(body) {
   const { code, address, type } = body || {};
   if (typeof code !== 'string' || !/^[\p{L}\p{N}._-]{1,20}$/u.test(code.trim())) throw badRequest('code bắt buộc, tối đa 20 ký tự');
@@ -62,10 +73,11 @@ function readProperty(body) {
   const documentStatus = body.document_status || 'Chưa cung cấp';
   if (!['Chưa cung cấp', 'Đã tiếp nhận', 'Cần bổ sung'].includes(documentStatus)) throw badRequest('document_status không hợp lệ');
   if (body.boundary != null) validateGeometry(body.boundary, 'boundary');
+  if (body.location != null) validatePoint(body.location);
   if (body.area == null && body.boundary == null) throw badRequest('Cần area hoặc boundary');
   const area = number(body.area, 'area', { min: Number.EPSILON, max: 9999999999.99 });
   const price = number(body.price, 'price', { min: 0, max: 9999999999999999 });
-  return { code: code.trim(), address: address.trim(), type, owner_name: body.owner_name?.trim() || null, area, price, boundary: body.boundary || null, description: body.description || null, document_status: documentStatus };
+  return { code: code.trim(), address: address.trim(), type, owner_name: body.owner_name?.trim() || null, area, price, boundary: body.boundary || null, location: body.location || null, description: body.description || null, document_status: documentStatus };
 }
 
 function asyncRoute(handler) {
@@ -118,13 +130,17 @@ router.get('/:id', asyncRoute(async (req, res) => {
 }));
 
 const UPSERT = `WITH geom AS (
-  SELECT CASE WHEN $7::jsonb IS NULL THEN NULL ELSE
-    ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($7::text),4326)),3))::geometry(MultiPolygon,4326)
-  END AS boundary
+  SELECT
+    CASE WHEN $7::jsonb IS NULL THEN NULL ELSE
+      ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($7::text),4326)),3))::geometry(MultiPolygon,4326)
+    END AS boundary,
+    CASE WHEN $11::jsonb IS NULL THEN NULL ELSE
+      ST_SetSRID(ST_GeomFromGeoJSON($11::text),4326)::geometry(Point,4326)
+    END AS selected_location
 )
 INSERT INTO properties(code,owner_name,address,area,type,price,location,boundary,description,document_status,created_by)
 SELECT $1,$2,$3,COALESCE($4,ROUND(ST_Area(boundary::geography)::numeric,2)),$5,$6,
-       CASE WHEN boundary IS NULL THEN NULL ELSE ST_PointOnSurface(boundary)::geometry(Point,4326) END,boundary,$8,$9,$10
+       CASE WHEN boundary IS NULL THEN selected_location ELSE ST_PointOnSurface(boundary)::geometry(Point,4326) END,boundary,$8,$9,$10
 FROM geom WHERE boundary IS NULL OR (NOT ST_IsEmpty(boundary) AND ST_IsValid(boundary))
 RETURNING ${FIELDS}`;
 
@@ -150,7 +166,7 @@ router.post('/bulk', requireAuth, requireRole('Admin'), asyncRoute(async (req, r
         if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
       }
       const upsert = await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() WHERE properties.deleted_at IS NULL RETURNING')}`,
-      [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub]);
+      [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null]);
       if (!upsert.rows[0]) throw badRequest(`Mã ${property.code} thuộc hồ sơ đã lưu trữ và không thể nhập lại.`);
       savedProperties.push(upsert.rows[0]);
     }
@@ -181,7 +197,7 @@ router.post('/', requireAuth, asyncRoute(async (req, res) => {
     const failures = validation.checks.filter((check) => check.status === 'fail');
     if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
   }
-  const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub]);
+  const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null]);
   if (!rows[0]) return res.status(400).json({ ok: false, error: { code: 'INVALID_GEOMETRY', message: 'Ranh giới rỗng hoặc không tạo được polygon hợp lệ' } });
   const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'create', entityType: 'property', entityId: rows[0].id, summary: `Tạo hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
@@ -198,8 +214,9 @@ router.put('/:id', requireAuth, requirePropertyWrite, asyncRoute(async (req, res
   }
   const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,
     boundary=CASE WHEN $8::jsonb IS NULL THEN boundary ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3))::geometry(MultiPolygon,4326) END,
-    location=CASE WHEN $8::jsonb IS NULL THEN location ELSE ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326) END,
-    updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($11::boolean OR created_by=$12) RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.role==='Admin',req.user.sub]);
+    location=CASE WHEN $8::jsonb IS NOT NULL THEN ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326)
+      WHEN $11::jsonb IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON($11::text),4326)::geometry(Point,4326) ELSE location END,
+    updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($12::boolean OR created_by=$13) RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,property.location ? JSON.stringify(property.location) : null,req.user.role==='Admin',req.user.sub]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
   const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'update', entityType: 'property', entityId: rows[0].id, summary: `Cập nhật hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });

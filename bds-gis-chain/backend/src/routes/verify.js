@@ -21,6 +21,37 @@ router.get('/properties', asyncRoute(async (req, res) => {
   res.json({ ok: true, data: rows });
 }));
 
+router.get('/ledger', requireRole('Admin'), asyncRoute(async (req, res) => {
+  const page = Number(req.query.page ?? 1);
+  const limit = Number(req.query.limit ?? 25);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return res.status(400).json({ ok: false, error: { code: 'VALIDATION_ERROR', message: 'page phải >= 1 và limit phải từ 1 đến 100.' } });
+  }
+  const search = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
+  const params = [search, limit, (page - 1) * limit];
+  const { rows } = await pool.query(`SELECT v.id,v.property_id,p.code,p.address,v.version,v.chain_version,
+      v.data_hash,v.tx_hash,v.created_at,
+      audit.metadata->>'blockNumber' AS block_number,
+      audit.actor,
+      COUNT(*) OVER()::int AS total_count
+    FROM property_versions v
+    JOIN properties p ON p.id=v.property_id
+    LEFT JOIN LATERAL (
+      SELECT l.metadata,u.username AS actor
+      FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_id
+      WHERE l.entity_type='property' AND l.entity_id=p.id::text
+        AND l.action IN ('register_hash','sync_chain_history')
+        AND (l.metadata->>'txHash'=v.tx_hash OR l.metadata->>'dataHash'=TRIM(v.data_hash))
+      ORDER BY l.created_at DESC,l.id DESC LIMIT 1
+    ) audit ON true
+    WHERE $1::text IS NULL OR p.code ILIKE $1 ESCAPE '\\' OR p.address ILIKE $1 ESCAPE '\\'
+      OR v.data_hash ILIKE $1 ESCAPE '\\' OR COALESCE(v.tx_hash,'') ILIKE $1 ESCAPE '\\'
+    ORDER BY v.created_at DESC,v.id DESC LIMIT $2 OFFSET $3`, params);
+  const total = rows[0]?.total_count || 0;
+  res.json({ ok: true, data: rows.map(({ total_count, ...row }) => row), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+}));
+
 router.get('/:code', asyncRoute(async (req, res) => {
   const code = String(req.params.code || '').trim();
   const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE code=$1 AND deleted_at IS NULL`, [code]);

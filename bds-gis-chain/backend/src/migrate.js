@@ -4,10 +4,18 @@ async function migrate() {
   const client = await pool.connect();
   await client.query('BEGIN');
   try {
+    await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT');
     await client.query('ALTER TABLE properties ADD COLUMN IF NOT EXISTS image_path VARCHAR(255)');
     await client.query('ALTER TABLE properties ADD COLUMN IF NOT EXISTS doc_path VARCHAR(255)');
     await client.query('ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ');
     await client.query('ALTER TABLE properties ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+    await client.query(`CREATE TABLE IF NOT EXISTS property_images (
+      id SERIAL PRIMARY KEY,
+      property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+      filename VARCHAR(255) NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    await client.query('CREATE INDEX IF NOT EXISTS idx_property_images_property ON property_images (property_id, id)');
     await client.query('CREATE INDEX IF NOT EXISTS idx_properties_active_updated ON properties (updated_at DESC, id) WHERE deleted_at IS NULL');
     await client.query('CREATE INDEX IF NOT EXISTS idx_properties_created_by ON properties (created_by, updated_at DESC) WHERE deleted_at IS NULL');
     await client.query(`CREATE TABLE IF NOT EXISTS app_migrations (

@@ -1,113 +1,196 @@
-import React, { useEffect, useState } from 'react';
-import MainNavigation from '../components/MainNavigation.jsx';
+import React, { useEffect, useRef, useState } from 'react';
 import { fetchCurrentUser, getAuthToken, saveAuthSession } from '../lib/authSession.js';
 
-function initialLetters(username = '') {
-  return username.slice(0, 2).toUpperCase() || 'GC';
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+async function accountRequest(path, token, body, method = 'PATCH') {
+  const response = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.message || data?.error?.message || `Yêu cầu thất bại (HTTP ${response.status}).`);
+  return data;
+}
+
+function initials(username = '') {
+  const parts = username.trim().split(/[\s._-]+/).filter(Boolean);
+  return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : username.slice(0, 2)).toUpperCase() || 'GC';
 }
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({ username: '', email: '' });
-  const [editing, setEditing] = useState(false);
+  const [activeTab, setActiveTab] = useState('profile');
+  const [profileForm, setProfileForm] = useState({ username: '', email: '' });
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pendingAvatar, setPendingAvatar] = useState('');
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [message, setMessage] = useState(null);
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const fileInput = useRef(null);
+  const token = getAuthToken();
 
   useEffect(() => {
     let active = true;
-    const token = getAuthToken();
-    if (!token) {
-      setLoading(false);
-      return undefined;
-    }
+    if (!token) { setLoading(false); return undefined; }
     fetchCurrentUser(token)
       .then((user) => {
         if (!active) return;
         setProfile(user);
-        setForm({ username: user.username || '', email: user.email || '' });
+        setProfileForm({ username: user.username || '', email: user.email || '' });
       })
-      .catch((error) => {
-        if (active) setMessage({ ok: false, text: error.message || 'Không tải được thông tin tài khoản.' });
-      })
+      .catch((error) => { if (active) setMessage({ type: 'error', text: error.message || 'Không tải được hồ sơ.' }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [token]);
+
+  function updateSessionUser(user, text) {
+    setProfile(user);
+    setProfileForm({ username: user.username || '', email: user.email || '' });
+    saveAuthSession(token, user);
+    setMessage({ type: 'success', text });
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
-    const token = getAuthToken();
-    if (!token) {
-      setMessage({ ok: false, text: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' });
-      return;
-    }
-    setSaving(true);
+    setSavingProfile(true);
     setMessage(null);
     try {
-      const response = await fetch('/api/auth/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ username: form.username.trim(), email: form.email.trim() || null }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const fallback = `Không lưu được hồ sơ (HTTP ${response.status}).`;
-        throw new Error(data?.message || data?.error?.message || fallback);
-      }
-      const nextUser = data?.data?.user || data?.user || { ...profile, username: form.username.trim(), email: form.email.trim() };
-      setProfile(nextUser);
-      setForm({ username: nextUser.username || '', email: nextUser.email || '' });
-      saveAuthSession(token, nextUser);
-      setEditing(false);
-      setMessage({ ok: true, text: data?.message || 'Đã cập nhật hồ sơ.' });
-    } catch (error) {
-      setMessage({ ok: false, text: error.message || 'Không gọi được API cập nhật hồ sơ.' });
-    } finally {
-      setSaving(false);
-    }
+      const data = await accountRequest('/api/auth/me', token, { username: profileForm.username.trim(), email: profileForm.email.trim() || null });
+      updateSessionUser(data?.data?.user || data?.user || { ...profile, ...profileForm }, 'Thông tin cá nhân đã được cập nhật.');
+    } catch (error) { setMessage({ type: 'error', text: error.message }); }
+    finally { setSavingProfile(false); }
   }
 
-  return <main className="min-h-screen bg-canvas text-slate-100">
-    <div className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-7 lg:px-10">
-      <MainNavigation />
+  async function saveAvatar(avatar) {
+    setSavingAvatar(true);
+    setMessage(null);
+    try {
+      const data = await accountRequest('/api/auth/me/avatar', token, { avatar });
+      updateSessionUser(data?.data?.user || data?.user || { ...profile, avatar_data: avatar }, avatar ? 'Ảnh đại diện đã được cập nhật.' : 'Đã xóa ảnh đại diện.');
+      setPendingAvatar('');
+    } catch (error) { setMessage({ type: 'error', text: error.message }); }
+    finally { setSavingAvatar(false); }
+  }
 
-      <section className="mt-7">
-        <h1 className="mt-2 text-3xl font-medium tracking-tight text-white">Thông tin cá nhân</h1>
-        <p className="mt-2 text-sm text-slate-400">Xem và chỉnh sửa thông tin gắn với tài khoản GIS-CHAIN.</p>
-      </section>
+  async function handleAvatarFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setMessage({ type: 'error', text: 'Vui lòng chọn ảnh PNG, JPG hoặc WebP.' });
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setMessage({ type: 'error', text: 'Ảnh cần nhỏ hơn 2 MB. Hãy chọn ảnh khác hoặc giảm kích thước ảnh.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPendingAvatar(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => setMessage({ type: 'error', text: 'Không đọc được ảnh. Vui lòng thử lại.' });
+    reader.readAsDataURL(file);
+  }
 
-      {loading ? <div className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8 text-sm text-slate-400">Đang tải thông tin tài khoản…</div>
-        : !profile ? <section className="mt-8 rounded-2xl border border-white/[0.08] bg-panel/70 p-8">
-          <h2 className="text-lg font-medium text-white">{getAuthToken() ? 'Không tải được hồ sơ' : 'Cần đăng nhập'}</h2>
-          <p className="mt-2 text-sm text-slate-400">{getAuthToken() ? 'Không lấy được thông tin từ API. Kiểm tra backend hoặc phiên đăng nhập rồi thử lại.' : 'Đăng nhập để xem và chỉnh sửa thông tin tài khoản.'}</p>
-          {message && <p role="alert" className="mt-3 text-xs text-amber-100/80">{message.text}</p>}
-          {getAuthToken() ? <button type="button" onClick={() => { setLoading(true); setMessage(null); setLoadAttempt((attempt) => attempt + 1); }} className="mt-5 inline-flex rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Thử tải lại</button> : <a href="/login" className="mt-5 inline-flex rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200">Đăng nhập</a>}
+  async function changePassword(event) {
+    event.preventDefault();
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setMessage({ type: 'error', text: 'Mật khẩu mới và phần xác nhận chưa trùng khớp.' });
+      return;
+    }
+    setSavingPassword(true);
+    setMessage(null);
+    try {
+      const data = await accountRequest('/api/auth/me/password', token, { currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword });
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setMessage({ type: 'success', text: data?.message || 'Đã đổi mật khẩu thành công.' });
+    } catch (error) { setMessage({ type: 'error', text: error.message }); }
+    finally { setSavingPassword(false); }
+  }
+
+  if (!token) return <main className="profile-page"><section className="profile-access-card"><span className="profile-page-icon">GC</span><h1>Trang cá nhân</h1><p>Đăng nhập để chỉnh sửa thông tin và bảo mật tài khoản.</p><a className="profile-action-primary" href="/login">Đăng nhập</a><a className="profile-back-link" href="/">Quay lại bản đồ</a></section></main>;
+
+  return <main className="profile-page">
+    <div className="profile-page-shell">
+      <a className="profile-back-link profile-top-back" href="/">← <span>Quay lại bản đồ</span></a>
+      <header className="profile-page-heading">
+        <span className="profile-overline">GIS·CHAIN / TÀI KHOẢN</span>
+        <h1>Trang cá nhân</h1>
+        <p>Cập nhật thông tin, ảnh đại diện và cài đặt bảo mật của bạn.</p>
+      </header>
+
+      {loading ? <section className="profile-card profile-loading" aria-live="polite">Đang tải thông tin tài khoản…</section> : profile ? <>
+        <section className="profile-identity-card">
+          <div className="profile-avatar-editor">
+            {pendingAvatar || profile.avatar_data ? <img src={pendingAvatar || profile.avatar_data} alt="Ảnh đại diện" /> : <span>{initials(profile.username)}</span>}
+            <button type="button" aria-label="Chọn ảnh đại diện" onClick={() => fileInput.current?.click()}>＋</button>
+            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarFile} hidden />
+          </div>
+          <div className="profile-identity-copy">
+            <span className="profile-account-label">TÀI KHOẢN CỦA BẠN</span>
+            <h2>{profile.username}</h2>
+            <p>{profile.email || 'Chưa thêm email'}</p>
+            <span className="profile-role-badge">{profile.role === 'Admin' ? 'Quản trị viên' : 'Người dùng'}</span>
+          </div>
+          <div className="profile-avatar-actions">
+            <button type="button" className="profile-action-secondary" onClick={() => fileInput.current?.click()}>Tải ảnh lên</button>
+            {pendingAvatar && <button type="button" className="profile-action-primary" onClick={() => saveAvatar(pendingAvatar)} disabled={savingAvatar}>{savingAvatar ? 'Đang lưu…' : 'Lưu ảnh'}</button>}
+            {!pendingAvatar && profile.avatar_data && <button type="button" className="profile-text-button" onClick={() => saveAvatar(null)} disabled={savingAvatar}>Xóa ảnh</button>}
+            {pendingAvatar && <button type="button" className="profile-text-button" onClick={() => setPendingAvatar('')}>Hủy</button>}
+            <small>PNG, JPG hoặc WebP · tối đa 2 MB</small>
+          </div>
         </section>
-          : <section className="mt-8 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel/70">
-            <div className="flex flex-wrap items-center gap-5 border-b border-white/[0.07] p-6 sm:p-8">
-              <span className="grid h-20 w-20 place-items-center rounded-3xl border border-indigo-200/20 bg-indigo-300/10 text-2xl font-semibold text-indigo-100">{initialLetters(profile.username)}</span>
-              <div><h2 className="text-xl font-medium text-white">{profile.username}</h2><p className="mt-1 text-sm text-slate-400">{profile.email || 'Chưa thêm email'}</p><span className="mt-3 inline-flex rounded-full border border-white/[0.1] px-2.5 py-1 text-[11px] text-slate-400">Vai trò: {profile.role || 'User'}</span></div>
-              {!editing && <button type="button" onClick={() => { setForm({ username: profile.username || '', email: profile.email || '' }); setMessage(null); setEditing(true); }} className="ml-auto rounded-lg border border-white/[0.1] px-3.5 py-2.5 text-sm text-slate-200 transition hover:border-indigo-200/30 hover:text-white">Chỉnh sửa hồ sơ</button>}
-            </div>
 
-            <div className="p-6 sm:p-8">
-              <div>
-                <div className="flex items-center justify-between"><h3 className="text-sm font-medium text-white">Thông tin tài khoản</h3>{!editing && <span className="text-[11px] text-slate-600">ID: {profile.id ?? '—'}</span>}</div>
-                {editing ? <form onSubmit={saveProfile} className="mt-5 space-y-4">
-                  <label className="block text-xs text-slate-400">Tên đăng nhập<input required minLength={3} maxLength={50} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b0e14] px-4 py-3 text-sm text-white outline-none focus:border-indigo-300/50" /></label>
-                  <label className="block text-xs text-slate-400">Email (không bắt buộc)<input type="email" maxLength={254} value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} placeholder="ten@example.com" className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#0b0e14] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-300/50" /></label>
-                  <div className="flex flex-wrap gap-2 pt-1"><button disabled={saving} type="submit" className="rounded-lg bg-indigo-300 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-indigo-200 disabled:opacity-60">{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button><button type="button" onClick={() => { setEditing(false); setMessage(null); }} className="rounded-lg border border-white/[0.1] px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.04]">Hủy</button></div>
-                </form> : <dl className="mt-5 space-y-4">
-                  <div className="border-b border-white/[0.06] pb-3"><dt className="text-xs text-slate-500">Tên đăng nhập</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.username}</dd></div>
-                  <div className="border-b border-white/[0.06] pb-3"><dt className="text-xs text-slate-500">Email</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.email || 'Chưa cập nhật'}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Quyền truy cập</dt><dd className="mt-1.5 text-sm text-slate-200">{profile.role || 'User'}</dd></div>
-                </dl>}
-                {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-4 rounded-lg border px-3 py-2.5 text-xs leading-5 ${message.ok ? 'border-emerald-200/15 bg-emerald-200/[0.04] text-emerald-100/80' : 'border-amber-200/15 bg-amber-200/[0.04] text-amber-100/80'}`}>{message.text}</p>}
-              </div>
+        <nav className="profile-tabs" aria-label="Cài đặt tài khoản" role="tablist">
+          <button type="button" role="tab" aria-selected={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setMessage(null); }}>Thông tin cá nhân</button>
+          <button type="button" role="tab" aria-selected={activeTab === 'security'} onClick={() => { setActiveTab('security'); setMessage(null); }}>Mật khẩu & bảo mật</button>
+        </nav>
 
-            </div>
-          </section>}
+        <div className="profile-workspace">
+          <section className="profile-card profile-form-card" role="tabpanel">
+            {activeTab === 'profile' ? <>
+              <div className="profile-section-heading"><span className="profile-section-icon">✦</span><div><h2>Thông tin cá nhân</h2><p>Các thay đổi sẽ được áp dụng cho tài khoản của bạn.</p></div></div>
+              <form onSubmit={saveProfile} className="profile-edit-form">
+                <label>Tên đăng nhập <span className="profile-required">Bắt buộc</span>
+                  <input required minLength={3} maxLength={50} autoComplete="username" value={profileForm.username} onChange={(event) => setProfileForm((form) => ({ ...form, username: event.target.value }))} />
+                  <small>3–50 ký tự; dùng chữ cái, số, dấu chấm, gạch ngang hoặc gạch dưới.</small>
+                </label>
+                <label>Email <span className="profile-optional">Không bắt buộc</span>
+                  <input type="email" maxLength={254} autoComplete="email" placeholder="ten@example.com" value={profileForm.email} onChange={(event) => setProfileForm((form) => ({ ...form, email: event.target.value }))} />
+                  <small>Email giúp nhận diện tài khoản của bạn.</small>
+                </label>
+                <div className="profile-form-footer"><span>Mã tài khoản <strong>#{profile.id}</strong></span><button className="profile-action-primary" disabled={savingProfile}>{savingProfile ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>
+              </form>
+            </> : <>
+              <div className="profile-section-heading"><span className="profile-section-icon is-lock">⌑</span><div><h2>Mật khẩu & bảo mật</h2><p>Đổi mật khẩu định kỳ để bảo vệ tài khoản của bạn.</p></div></div>
+              <form onSubmit={changePassword} className="profile-edit-form">
+                <label>Mật khẩu hiện tại
+                  <input required type="password" autoComplete="current-password" maxLength={128} value={passwordForm.currentPassword} onChange={(event) => setPasswordForm((form) => ({ ...form, currentPassword: event.target.value }))} />
+                </label>
+                <label>Mật khẩu mới
+                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={passwordForm.newPassword} onChange={(event) => setPasswordForm((form) => ({ ...form, newPassword: event.target.value }))} />
+                  <small>Mật khẩu mới cần dài ít nhất 12 ký tự.</small>
+                </label>
+                <label>Nhập lại mật khẩu mới
+                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm((form) => ({ ...form, confirmPassword: event.target.value }))} />
+                </label>
+                <div className="profile-form-footer"><span>Không chia sẻ mật khẩu với người khác.</span><button className="profile-action-primary" disabled={savingPassword}>{savingPassword ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button></div>
+              </form>
+            </>}
+            {message && <p className={`profile-feedback ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
+          </section>
+
+          <aside className="profile-side-card">
+            <div className="profile-side-icon">✓</div>
+            <h2>Tài khoản của bạn</h2>
+            <p>Quyền truy cập: <strong>{profile.role === 'Admin' ? 'Quản trị viên' : 'Người dùng'}</strong></p>
+            <div className="profile-security-note"><span aria-hidden="true">i</span><p>Thông tin tài khoản được dùng để đăng nhập và quản lý hồ sơ trên bản đồ GIS.</p></div>
+            <a href="/" className="profile-map-cta">Tiếp tục xem bản đồ <span aria-hidden="true">→</span></a>
+          </aside>
+        </div>
+      </> : <section className="profile-access-card"><span className="profile-page-icon">!</span><h1>Không tải được hồ sơ</h1><p>{message?.text || 'Kiểm tra kết nối rồi thử tải lại trang.'}</p><button className="profile-action-primary" onClick={() => window.location.reload()}>Thử lại</button></section>}
     </div>
   </main>;
 }
