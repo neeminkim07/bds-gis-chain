@@ -13,6 +13,7 @@
     "test": "node --test",
     "make-sample": "node scripts/make-sample-geojson.js",
     "import": "node scripts/import-geojson.js",
+    "import:hanoi-wards": "node scripts/import-hanoi-wards.js",
     "check": "node scripts/check-data.js",
     "blockchain:smoke": "node scripts/blockchain-smoke.js",
     "promote-first-admin": "node scripts/promote-first-admin.js"
