@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { getAuthToken } from '../lib/authSession.js';
@@ -16,7 +16,7 @@ function newCode() {
 }
 
 function emptyForm() {
-  return { code: newCode(), address: '', type: 'house', area: '', price: '', owner_name: '', document_status: 'Chưa cung cấp', description: '', location: null, images: [], document: null };
+  return { code: newCode(), address: '', type: 'house', area: '', price: '', owner_name: '', document_status: 'Chưa cung cấp', listing_status: 'closed', description: '', location: null, images: [], document: null };
 }
 
 function displayPrice(price) {
@@ -160,7 +160,7 @@ function PropertyEditor({ property, onClose, onSaved }) {
   const [form, setForm] = useState(() => property ? {
     code: property.code || '', address: property.address || '', type: property.type || 'house',
     area: property.area ?? '', price: property.price ?? '', owner_name: property.owner_name || '',
-    document_status: property.document_status || documentStatuses[0], description: property.description || '',
+    document_status: property.document_status || documentStatuses[0], listing_status: property.listing_status || 'closed', description: property.description || '',
     location: property.location?.type === 'Point' ? property.location : null, images: [], document: null,
   } : emptyForm());
   const [step, setStep] = useState(1);
@@ -373,12 +373,17 @@ function PropertyEditor({ property, onClose, onSaved }) {
         code: form.code.trim(), address: form.address.trim(), type: form.type,
         area: Number(form.area), price: form.price === '' ? null : Number(form.price),
         owner_name: form.owner_name.trim() || null, document_status: form.document_status,
-        description: form.description.trim() || null, location: form.location,
+        listing_status: form.listing_status, description: form.description.trim() || null, location: form.location,
       };
       const response = property
         ? await apiRequest(`/api/properties/${property.id}`, { method: 'PUT', body })
         : await apiRequest('/api/properties', { method: 'POST', body });
       const savedProperty = response?.data?.data || response?.data || response?.property || {};
+      const blockchain = savedProperty.blockchain;
+      const chainNotice = blockchain?.status === 'failed'
+        ? ' Hồ sơ đã lưu, nhưng chưa ghi được lên Blockchain; có thể thử lại từ Xác minh.'
+        : blockchain?.status === 'sync_required'
+          ? ' Giao dịch đã lên chain, metadata cần được đồng bộ trong mục Xác minh.' : '';
       const propertyId = savedProperty.id || property?.id;
       const uploadErrors = [];
       for (const file of form.images) {
@@ -393,7 +398,7 @@ function PropertyEditor({ property, onClose, onSaved }) {
           await apiRequest(`/api/properties/${propertyId}/attachments/document`, { method: 'PUT', rawFile: form.document });
         } catch (uploadError) { uploadErrors.push(`tài liệu: ${uploadError.message}`); }
       }
-      onSaved(uploadErrors.length ? `Đã lưu hồ sơ. Tệp đính kèm chưa tải lên được (${uploadErrors.join('; ')}). Bạn có thể chỉnh sửa và thử lại.` : property ? 'Đã cập nhật hồ sơ bất động sản.' : 'Đã đăng hồ sơ bất động sản.');
+      onSaved((uploadErrors.length ? `Đã lưu hồ sơ. Tệp đính kèm chưa tải lên được (${uploadErrors.join('; ')}). Bạn có thể chỉnh sửa và thử lại.` : property ? 'Đã cập nhật hồ sơ bất động sản.' : 'Đã đăng hồ sơ bất động sản.') + chainNotice);
     } catch (saveError) {
       setError(saveError.message || 'Chưa lưu được hồ sơ. Hãy kiểm tra thông tin và thử lại.');
       setSaving(false);
@@ -414,6 +419,7 @@ function PropertyEditor({ property, onClose, onSaved }) {
           <label className="wide">Địa chỉ <em>Bắt buộc</em><input required maxLength={255} value={form.address} onChange={(event) => setField('address', event.target.value)} placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành" /></label>
           <label>Diện tích (m²) <em>Bắt buộc</em><input required type="number" min="0.01" step="0.01" value={form.area} onChange={(event) => setField('area', event.target.value)} placeholder="VD: 65" /></label>
           <label>Giá tham khảo <span>Không bắt buộc</span><div className="listing-input-suffix"><input type="number" min="0" step="1000000" value={form.price} onChange={(event) => setField('price', event.target.value)} placeholder="VD: 2500000000" /><b>₫</b></div><small>Nhập số đồng, ví dụ 2500000000.</small></label>
+          <label>Trạng thái rao bán <span>Mặc định không bán</span><select value={form.listing_status} onChange={(event) => setField('listing_status', event.target.value)}><option value="closed">Không bán</option><option value="open">Mở bán</option>{property?.listing_status === 'sold' && <option value="sold">Đã bán</option>}</select><small>Chỉ người mua xác nhận chuyển giao mới đưa hồ sơ sang Đã bán. Hồ sơ Đã bán được ẩn khỏi bản đồ.</small></label>
           <label>Tên chủ sở hữu <span>Không bắt buộc</span><input maxLength={100} value={form.owner_name} onChange={(event) => setField('owner_name', event.target.value)} placeholder="Tên cá nhân hoặc tổ chức" /></label>
           <label>Tình trạng giấy tờ <span>Không bắt buộc</span><select value={form.document_status} onChange={(event) => setField('document_status', event.target.value)}>{documentStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
           <label className="wide">Mô tả <span>Không bắt buộc</span><textarea maxLength={1000} rows={3} value={form.description} onChange={(event) => setField('description', event.target.value)} placeholder="Mô tả ngắn về bất động sản, tiện ích hoặc lưu ý…" /><small>{form.description.length}/1000 ký tự</small></label>
@@ -444,9 +450,19 @@ export default function MyPropertiesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
   const [editor, setEditor] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => { setPage(1); }, [debouncedQuery, typeFilter]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -454,26 +470,21 @@ export default function MyPropertiesPage() {
     setLoading(true);
     setError('');
     (async () => {
-      const all = [];
-      let page = 1;
-      let pages = 1;
-      do {
-        const response = await apiRequest(`/api/properties?mine=1&page=${page}&limit=100`, { signal: controller.signal });
-        all.push(...(Array.isArray(response.data) ? response.data : []));
-        pages = Number(response.pagination?.pages) || 1;
-        page += 1;
-      } while (page <= pages && !controller.signal.aborted);
-      if (!controller.signal.aborted) setProperties(all);
+      const params = new URLSearchParams({ mine: '1', page: String(page), limit: '20' });
+      if (debouncedQuery) params.set('q', debouncedQuery);
+      if (typeFilter !== 'all') params.set('type', typeFilter);
+      const response = await apiRequest(`/api/properties?${params.toString()}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const result = response.pagination || { page, limit: 20, total: 0, pages: 0 };
+      const lastPage = Math.max(1, Number(result.pages) || 0);
+      if (page > lastPage) { setPage(lastPage); return; }
+      setProperties(Array.isArray(response.data) ? response.data : []);
+      setPagination(result);
     })()
       .catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message || 'Không tải được danh sách hồ sơ.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [token, reloadKey]);
-
-  const visibleProperties = useMemo(() => properties.filter((property) => {
-    const text = `${property.code} ${property.address} ${property.owner_name || ''}`.toLocaleLowerCase('vi');
-    return (typeFilter === 'all' || property.type === typeFilter) && text.includes(query.trim().toLocaleLowerCase('vi'));
-  }), [properties, query, typeFilter]);
+  }, [token, reloadKey, page, debouncedQuery, typeFilter]);
 
   async function archive(property) {
     if (!window.confirm(`Lưu trữ hồ sơ ${property.code}? Hồ sơ sẽ được ẩn khỏi bản đồ công khai.`)) return;
@@ -481,30 +492,28 @@ export default function MyPropertiesPage() {
     try {
       await apiRequest(`/api/properties/${property.id}`, { method: 'DELETE' });
       setProperties((current) => current.filter((item) => item.id !== property.id));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      if (properties.length === 1 && page > 1) setPage((current) => current - 1);
       setNotice(`Đã lưu trữ hồ sơ ${property.code}.`);
     } catch (archiveError) { setError(archiveError.message || 'Chưa lưu trữ được hồ sơ.'); }
   }
 
   if (!token) return <main className="my-properties-page"><section className="listing-access-card"><span>⌂</span><h1>Hồ sơ của tôi</h1><p>Đăng nhập để xem, đăng mới và quản lý các bất động sản của bạn.</p><a href="/login">Đăng nhập</a><a href="/" className="listing-access-back">Quay lại bản đồ</a></section></main>;
 
-  const totalArea = properties.reduce((sum, item) => sum + (Number(item.area) || 0), 0);
-  const mappedCount = properties.filter((item) => item.location || item.boundary).length;
-
   return <main className="my-properties-page"><div className="my-properties-shell">
     <a className="my-properties-back" href="/">← <span>Quay lại bản đồ</span></a>
     <header className="my-properties-heading"><div><span className="listing-kicker">KHÔNG GIAN CỦA BẠN</span><h1>Hồ sơ của tôi</h1><p>Quản lý các bất động sản bạn đã đăng — thông tin, vị trí và tài liệu ở cùng một nơi.</p></div><button type="button" className="listing-primary-button listing-create-button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property: null }); }}><span>＋</span> Đăng bất động sản</button></header>
 
-    <section className="listing-stats" aria-label="Tổng quan hồ sơ"><article><span className="listing-stat-icon green">⌂</span><div><small>Tổng hồ sơ</small><strong>{properties.length}</strong><span>bất động sản</span></div></article><article><span className="listing-stat-icon blue">▱</span><div><small>Tổng diện tích</small><strong>{areaFormat.format(totalArea)} <i>m²</i></strong><span>trên các hồ sơ đã đăng</span></div></article><article><span className="listing-stat-icon amber">⌖</span><div><small>Đã có vị trí bản đồ</small><strong>{mappedCount}</strong><span>trong {properties.length} hồ sơ</span></div></article></section>
-
     {notice && <div className="listing-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button></div>}
     {error && <div className="listing-error" role="alert"><span>{error}</span><div><button type="button" onClick={() => { setError(''); setReloadKey((key) => key + 1); }}>Thử tải lại</button><button type="button" onClick={() => setError('')}>Đóng</button></div></div>}
     <section className="listing-library">
-      <div className="listing-library-heading"><div><span className="listing-kicker">DANH SÁCH CỦA BẠN</span><h2>Bất động sản đã đăng <span>{properties.length}</span></h2><p>Tất cả hồ sơ được gắn với tài khoản đang đăng nhập.</p></div><div className="listing-list-controls"><label className="listing-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo mã hoặc địa chỉ" aria-label="Tìm hồ sơ" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Xóa tìm kiếm">×</button>}</label><select aria-label="Lọc theo loại bất động sản" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>
-      {loading ? <div className="listing-loading"><span className="listing-spinner" />Đang tải hồ sơ của bạn…</div> : visibleProperties.length ? <div className="listing-cards">{visibleProperties.map((property) => <article className="listing-property-card" key={property.id}>
+      <div className="listing-library-heading"><div><span className="listing-kicker">DANH SÁCH CỦA BẠN</span><h2>Bất động sản đã đăng <span>{pagination.total}</span></h2><p>Hiển thị tối đa 20 hồ sơ mỗi trang.</p></div><div className="listing-list-controls"><label className="listing-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo mã hoặc địa chỉ" aria-label="Tìm hồ sơ" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Xóa tìm kiếm">×</button>}</label><select aria-label="Lọc theo loại bất động sản" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>
+      {loading ? <div className="listing-loading"><span className="listing-spinner" />Đang tải hồ sơ của bạn…</div> : properties.length ? <div className="listing-cards">{properties.map((property) => <article className="listing-property-card" key={property.id}>
         <div className={`listing-property-symbol ${property.type || 'house'}`}>{typeIcons[property.type] || '⌂'}</div>
-        <div className="listing-property-main"><div className="listing-property-title"><div><span className="listing-property-code">{property.code}</span><span className={`listing-document-badge ${property.document_status === 'Đã tiếp nhận' ? 'received' : property.document_status === 'Cần bổ sung' ? 'needed' : ''}`}>{property.document_status || 'Chưa cung cấp'}</span></div><span className="listing-property-type">{typeLabels[property.type] || property.type}</span></div><h3>{property.address}</h3><div className="listing-property-meta"><span>{Number(property.area) ? `${areaFormat.format(property.area)} m²` : 'Chưa rõ diện tích'}</span><i /> <span>{displayPrice(property.price)}</span><i /> <span>{property.location ? 'Có ghim bản đồ' : property.boundary ? 'Có ranh giới' : 'Chưa đặt vị trí'}</span></div>{property.description && <p className="listing-property-description">{property.description}</p>}</div>
+        <div className="listing-property-main"><div className="listing-property-title"><div><span className="listing-property-code">{property.code}</span><span className={`listing-document-badge ${property.listing_status === 'open' ? 'received' : property.listing_status === 'sold' ? 'sold' : ''}`}>{property.listing_status === 'open' ? 'Mở bán' : property.listing_status === 'sold' ? 'Đã bán' : 'Không bán'}</span><span className={`listing-document-badge ${property.document_status === 'Đã tiếp nhận' ? 'received' : property.document_status === 'Cần bổ sung' ? 'needed' : ''}`}>{property.document_status || 'Chưa cung cấp'}</span></div><span className="listing-property-type">{typeLabels[property.type] || property.type}</span></div><h3>{property.address}</h3><div className="listing-property-meta"><span>{Number(property.area) ? `${areaFormat.format(property.area)} m²` : 'Chưa rõ diện tích'}</span><i /> <span>{displayPrice(property.price)}</span><i /> <span>{property.location ? 'Có ghim bản đồ' : property.boundary ? 'Có ranh giới' : 'Chưa đặt vị trí'}</span></div>{property.description && <p className="listing-property-description">{property.description}</p>}</div>
         <div className="listing-property-actions"><a href={`/?property=${encodeURIComponent(property.code)}`} className="listing-map-link">⌖ <span>Xem trên bản đồ</span></a><button type="button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property }); }}>Chỉnh sửa</button><button type="button" className="listing-archive-button" onClick={() => archive(property)} aria-label={`Lưu trữ hồ sơ ${property.code}`} title="Lưu trữ hồ sơ">⋯</button></div>
-      </article>)}</div> : <div className="listing-empty"><div className="listing-empty-art"><span>⌂</span><i /><i /><i /></div><h3>{properties.length ? 'Không tìm thấy hồ sơ phù hợp' : 'Bắt đầu với bất động sản đầu tiên'}</h3><p>{properties.length ? 'Thử đổi từ khóa hoặc loại hình đang lọc.' : 'Thêm thông tin và ghim vị trí trên bản đồ để hồ sơ xuất hiện trong không gian GIS.'}</p>{properties.length ? <button type="button" onClick={() => { setQuery(''); setTypeFilter('all'); }}>Xóa bộ lọc</button> : <button type="button" className="listing-primary-button" onClick={() => { setEditor({ key: Date.now(), property: null }); }}>＋ Đăng bất động sản đầu tiên</button>}</div>}
+      </article>)}</div> : <div className="listing-empty"><div className="listing-empty-art"><span>⌂</span><i /><i /><i /></div><h3>{pagination.total ? 'Không tìm thấy hồ sơ phù hợp' : 'Bắt đầu với bất động sản đầu tiên'}</h3><p>{pagination.total ? 'Thử đổi từ khóa hoặc loại hình đang lọc.' : 'Thêm thông tin và ghim vị trí trên bản đồ để hồ sơ xuất hiện trong không gian GIS.'}</p>{pagination.total ? <button type="button" onClick={() => { setQuery(''); setTypeFilter('all'); }}>Xóa bộ lọc</button> : <button type="button" className="listing-primary-button" onClick={() => { setEditor({ key: Date.now(), property: null }); }}>＋ Đăng bất động sản đầu tiên</button>}</div>}
+      {!loading && pagination.pages > 1 && <nav className="listing-pagination" aria-label="Phân trang hồ sơ"><button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>← Trước</button><span>Trang <strong>{page}</strong> / {pagination.pages}</span><button type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)}>Tiếp →</button></nav>}
     </section>
     <footer className="my-properties-footer"><span>GIS·CHAIN</span><p>Hồ sơ của bạn được lưu cùng vị trí để dễ dàng tìm lại trên bản đồ.</p><a href="/">Mở bản đồ <b>→</b></a></footer>
   </div>{editor && <PropertyEditor key={editor.key} property={editor.property} onClose={() => setEditor(null)} onSaved={(message) => { setEditor(null); setNotice(message); setReloadKey((key) => key + 1); }} />}</main>;

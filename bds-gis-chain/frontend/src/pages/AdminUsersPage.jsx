@@ -4,7 +4,7 @@ import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const PAGE_SIZE = 25;
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' });
-const blankForm = { username: '', email: '', password: '', role: 'User', wallet_address: '' };
+const blankForm = { username: '', email: '', password: '', role: 'User' };
 
 async function adminRequest(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { Accept: 'application/json', Authorization: `Bearer ${getAuthToken()}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
@@ -47,14 +47,14 @@ export default function AdminUsersPage() {
 
   function openEditor(user = null) {
     setEditing(user);
-    setForm(user ? { username: user.username || '', email: user.email || '', password: '', role: user.role || 'User', wallet_address: user.wallet_address || '' } : blankForm);
+    setForm(user ? { username: user.username || '', email: user.email || '', password: '', role: user.role || 'User' } : blankForm);
     setDialogOpen(true);
   }
 
   async function saveUser(event) {
     event.preventDefault(); setWorking(true); setError('');
     try {
-      const payload = { username: form.username.trim(), email: form.email.trim() || null, role: form.role, wallet_address: form.wallet_address.trim() || null };
+      const payload = { username: form.username.trim(), email: form.email.trim() || null, role: form.role };
       if (editing) await adminRequest(`/api/users/${editing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
       else await adminRequest('/api/users', { method: 'POST', body: JSON.stringify({ ...payload, password: form.password }) });
       setNotice(editing ? `Đã cập nhật tài khoản ${payload.username}.` : `Đã tạo tài khoản ${payload.username}.`);
@@ -81,7 +81,7 @@ export default function AdminUsersPage() {
       <p className="admin-users-hint">Tài khoản đang đăng nhập không thể tự khóa hoặc tự hạ quyền. Luôn giữ ít nhất một Admin đang hoạt động.</p>
       <div className="admin-table-wrap"><table className="admin-users-table"><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Ví được cấp quyền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
         {loading && <tr><td colSpan="6" className="admin-table-message">Đang tải danh sách…</td></tr>}
-        {!loading && users.map((user) => { const isSelf = String(user.id) === String(self?.id); return <tr key={user.id}><td><strong>{user.username}</strong><small>{user.email || 'Chưa có email'}{isSelf ? ' · Bạn' : ''}</small></td><td><select disabled={working || isSelf} value={user.role} aria-label={`Vai trò của ${user.username}`} onChange={async (event) => { setWorking(true); setError(''); try { await adminRequest(`/api/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ role: event.target.value }) }); setNotice(`Đã cập nhật vai trò của ${user.username}.`); setReloadKey((key) => key + 1); } catch (roleError) { setError(roleError.message); } finally { setWorking(false); } }}><option>User</option><option>Admin</option></select></td><td className="admin-wallet-cell" title={user.wallet_address || ''}>{user.wallet_address || 'Chưa cấp ví'}</td><td><span className={`admin-user-status ${user.is_active ? 'active' : 'locked'}`}><i />{user.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td><td>{user.created_at ? dateFormat.format(new Date(user.created_at)) : '—'}</td><td><div className="admin-user-actions"><button type="button" disabled={working} onClick={() => openEditor(user)}>Sửa</button><button type="button" disabled={working || isSelf} className={user.is_active ? 'lock' : 'unlock'} onClick={() => toggleActive(user)}>{user.is_active ? 'Khóa' : 'Mở khóa'}</button></div></td></tr>; })}
+        {!loading && users.map((user) => { const isSelf = String(user.id) === String(self?.id); return <tr key={user.id}><td><strong>{user.username}</strong><small>{user.email || 'Chưa có email'}{isSelf ? ' · Bạn' : ''}</small></td><td><select disabled={working || isSelf} value={user.role} aria-label={`Vai trò của ${user.username}`} onChange={async (event) => { setWorking(true); setError(''); try { await adminRequest(`/api/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ role: event.target.value }) }); setNotice(`Đã cập nhật vai trò của ${user.username}.`); setReloadKey((key) => key + 1); } catch (roleError) { setError(roleError.message); } finally { setWorking(false); } }}><option>User</option><option>Admin</option></select></td><td className="admin-wallet-cell" title={user.wallet_address || ''}>{user.wallet_verified_at ? user.wallet_address : user.wallet_address ? 'Chưa xác minh (liên kết thủ công cũ)' : 'Chưa liên kết MetaMask'}</td><td><span className={`admin-user-status ${user.is_active ? 'active' : 'locked'}`}><i />{user.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td><td>{user.created_at ? dateFormat.format(new Date(user.created_at)) : '—'}</td><td><div className="admin-user-actions"><button type="button" disabled={working} onClick={() => openEditor(user)}>Sửa</button><button type="button" disabled={working || isSelf} className={user.is_active ? 'lock' : 'unlock'} onClick={() => toggleActive(user)}>{user.is_active ? 'Khóa' : 'Mở khóa'}</button></div></td></tr>; })}
         {!loading && !users.length && <tr><td colSpan="6" className="admin-table-message">Không tìm thấy tài khoản phù hợp.</td></tr>}
       </tbody></table></div>
       {!error && pagination.pages > 1 && <nav className="admin-pagination" aria-label="Phân trang tài khoản"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Trước</button><span>Trang {page} / {pagination.pages}</span><button type="button" disabled={page >= pagination.pages || loading} onClick={() => setPage((current) => current + 1)}>Sau</button></nav>}
@@ -97,7 +97,6 @@ function UserDialog({ user, form, setForm, working, onClose, onSubmit }) {
     <label>Email <small>Không bắt buộc</small><input type="email" maxLength={254} value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} /></label>
     {!user && <label>Mật khẩu khởi tạo<input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} /><small>Tối thiểu 12 ký tự. Hệ thống sẽ lưu mật khẩu dưới dạng đã băm.</small></label>}
     <label>Vai trò<select value={form.role} onChange={(event) => setForm((current) => ({ ...current, role: event.target.value }))}><option>User</option><option>Admin</option></select></label>
-    <label>Địa chỉ ví được cấp quyền <small>Không bắt buộc</small><input maxLength={128} value={form.wallet_address} onChange={(event) => setForm((current) => ({ ...current, wallet_address: event.target.value }))} placeholder="0x…" /></label>
     {form.role === 'Admin' && <p className="admin-dialog-warning">Quyền Admin cho phép quản lý tài khoản và ghi phiên bản lên blockchain.</p>}
     <footer><button type="button" onClick={onClose}>Hủy</button><button type="submit" disabled={working}>{working ? 'Đang lưu…' : user ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button></footer>
   </form></div>;

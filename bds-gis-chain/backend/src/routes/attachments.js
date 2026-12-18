@@ -15,10 +15,10 @@ function asyncRoute(handler) {
 }
 
 async function propertyForWriter(req, id) {
-  const { rows } = await pool.query('SELECT id,image_path,doc_path,created_by FROM properties WHERE id=$1 AND deleted_at IS NULL', [id]);
+  const { rows } = await pool.query('SELECT id,image_path,doc_path,current_owner_id FROM properties WHERE id=$1 AND deleted_at IS NULL', [id]);
   if (!rows[0]) throw Object.assign(new Error('Không tìm thấy hồ sơ.'), { status: 404, code: 'NOT_FOUND' });
-  if (req.user.role !== 'Admin' && rows[0].created_by !== req.user.sub) {
-    throw Object.assign(new Error('Bạn chỉ có thể cập nhật tệp của hồ sơ do mình tạo.'), { status: 403, code: 'FORBIDDEN' });
+  if (req.user.role !== 'Admin' && rows[0].current_owner_id !== req.user.sub) {
+    throw Object.assign(new Error('Bạn không còn quyền quản lý tệp của hồ sơ này.'), { status: 403, code: 'FORBIDDEN' });
   }
   return rows[0];
 }
@@ -61,9 +61,9 @@ router.put('/:id/attachments/:kind', requireAuth, asyncRoute(async (req, res) =>
   const column = Object.hasOwn(columns, req.params.kind) ? columns[req.params.kind] : null;
   if (!Number.isInteger(id) || id < 1) return res.status(400).json({ ok: false, error: { code: 'INVALID_ID', message: 'ID hồ sơ không hợp lệ.' } });
   if (!column) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Loại tệp không tồn tại.' } });
-  const property = await pool.query('SELECT id,image_path,doc_path,created_by FROM properties WHERE id=$1 AND deleted_at IS NULL', [id]);
+  const property = await pool.query('SELECT id,image_path,doc_path,current_owner_id FROM properties WHERE id=$1 AND deleted_at IS NULL', [id]);
   if (!property.rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
-  if (req.user.role !== 'Admin' && property.rows[0].created_by !== req.user.sub) return res.status(403).json({ ok: false, error: { code: 'FORBIDDEN', message: 'Bạn chỉ có thể cập nhật tệp của hồ sơ do mình tạo.' } });
+  if (req.user.role !== 'Admin' && property.rows[0].current_owner_id !== req.user.sub) return res.status(403).json({ ok: false, error: { code: 'FORBIDDEN', message: 'Bạn không còn quyền quản lý tệp của hồ sơ này.' } });
 
   const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const limit = req.params.kind === 'image' ? 10 * 1024 * 1024 : 20 * 1024 * 1024;

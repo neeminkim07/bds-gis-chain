@@ -66,6 +66,8 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const ownerResult = await client.query("SELECT id FROM users WHERE lower(username)='aaaa' AND role='Admin' AND is_active=TRUE LIMIT 1");
+    const defaultOwnerId = ownerResult.rows[0]?.id ?? null;
     for (const feature of collection.features) {
       const property = feature.properties;
       const { rowCount } = await client.query(`WITH raw AS (
@@ -73,13 +75,13 @@ async function main() {
         ), valid AS (
           SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(geom),3))::geometry(MultiPolygon,4326) AS geom FROM raw
         )
-        INSERT INTO properties(code,owner_name,address,area,type,price,location,boundary)
+        INSERT INTO properties(code,owner_name,address,area,type,price,location,boundary,created_by,current_owner_id)
         SELECT $2,$3,$4,COALESCE($5::numeric,ROUND(ST_Area(geom::geography)::numeric,2)),$6,$7,
-          ST_PointOnSurface(geom)::geometry(Point,4326),geom FROM valid
+          ST_PointOnSurface(geom)::geometry(Point,4326),geom,$8,$8 FROM valid
         WHERE NOT ST_IsEmpty(geom) AND ST_IsValid(geom)
         ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,
           area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,
-          boundary=EXCLUDED.boundary,updated_at=now()`, [JSON.stringify(feature.geometry),property.code.trim(),property.owner_name?.trim() || null,property.address.trim(),property.area ?? null,property.type,property.price ?? null]);
+          boundary=EXCLUDED.boundary,updated_at=now()`, [JSON.stringify(feature.geometry),property.code.trim(),property.owner_name?.trim() || null,property.address.trim(),property.area ?? null,property.type,property.price ?? null,defaultOwnerId]);
       if (rowCount !== 1) throw new Error(`${property.code}: hình học rỗng hoặc không tạo được Polygon hợp lệ`);
     }
     await client.query('COMMIT');

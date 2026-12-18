@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import MapExplorerHeader from '../components/MapExplorerHeader.jsx';
 import AuthPage from './AuthPage.jsx';
-import { getAuthToken, getCachedUser } from '../lib/authSession.js';
+import { AUTH_CHANGED_EVENT, getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
 const typeColors = { house: '#f43f5e', apartment: '#0ea5e9', land: '#22c55e', commercial: '#f59e0b' };
@@ -114,6 +114,9 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   const [selectedAdministrativeArea, setSelectedAdministrativeArea] = useState(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [inquirySending, setInquirySending] = useState(false);
+  const [inquiryError, setInquiryError] = useState('');
+  const [inquiryNotice, setInquiryNotice] = useState('');
   const [selectedCode, setSelectedCode] = useState(() => initialProperty || new URLSearchParams(window.location.search).get('property') || '');
   const [selectedImages, setSelectedImages] = useState([]);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -144,6 +147,12 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
     setAuthMode(null);
     if (['/login', '/register'].includes(window.location.pathname)) window.history.replaceState(null, '', '/');
   }
+
+  useEffect(() => {
+    const refreshForAccount = () => setReloadKey((key) => key + 1);
+    window.addEventListener(AUTH_CHANGED_EVENT, refreshForAccount);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, refreshForAccount);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -364,8 +373,8 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return undefined;
     const map = L.map(mapNode.current, { zoomControl: false, minZoom: 5, maxZoom: 19, preferCanvas: true });
-    L.control.zoom({ position: 'topright' }).addTo(map);
-    const homeControl = L.control({ position: 'topright' });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    const homeControl = L.control({ position: 'bottomright' });
     homeControl.onAdd = () => {
       const button = L.DomUtil.create('button', 'map-home-control');
       button.type = 'button';
@@ -584,6 +593,8 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   }, [filtered, selectedCode, loading]);
 
   useEffect(() => {
+    setInquiryError('');
+    setInquiryNotice('');
     if (!selectedCode) { setSaved(false); return; }
     const token = getAuthToken();
     if (!token) {
@@ -609,6 +620,30 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
       if (!response.ok) throw new Error(body.message || 'Không thể cập nhật danh sách đã lưu.');
       setSaved(!saved);
     } catch (error) { setSaveError(error.message); }
+  }
+
+  async function sendInquiry() {
+    const token = getAuthToken();
+    const feature = features.find((item) => item.properties.code === selectedCode);
+    if (!token) { setAuthMode('login'); return; }
+    if (!feature?.properties.can_inquire || inquirySending) return;
+    const alreadySent = Boolean(feature.properties.has_inquired);
+    if (alreadySent && !window.confirm('Bạn muốn huỷ yêu cầu mua hồ sơ này?')) return;
+    setInquirySending(true);
+    setInquiryError('');
+    setInquiryNotice('');
+    try {
+      if (alreadySent) {
+        await gisApi(`/api/properties/${feature.properties.id}/inquiries`, null, { method: 'DELETE' });
+        setProperties((current) => current.map((property) => property.id === feature.properties.id ? { ...property, has_inquired: false } : property));
+        setInquiryNotice('Đã huỷ yêu cầu mua hồ sơ này.');
+      } else {
+        const body = await gisApi(`/api/properties/${feature.properties.id}/inquiries`, null, { method: 'POST' });
+        setProperties((current) => current.map((property) => property.id === feature.properties.id ? { ...property, has_inquired: true } : property));
+        setInquiryNotice(body.data?.alreadySent ? 'Bạn đã gửi yêu cầu mua hồ sơ này.' : 'Đã gửi yêu cầu mua đến người đăng.');
+      }
+    } catch (error) { setInquiryError(error.message || 'Chưa gửi được yêu cầu. Vui lòng thử lại.'); }
+    finally { setInquirySending(false); }
   }
 
   function selectFeature(feature) {
@@ -804,7 +839,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
             <div className="detail-panel-heading"><div><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-slate-500">Chi tiết hồ sơ</p><h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedFeature.properties.code}</h2></div><button type="button" onClick={() => setSelectedCode('')} aria-label="Đóng chi tiết" className="grid h-7 w-7 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-100">×</button></div>
             <div className="detail-panel-content">
               <div className="property-photo-frame">{selectedImages.length ? <><img src={selectedImages[activeImageIndex]?.url} alt={`Ảnh ${activeImageIndex + 1} của hồ sơ ${selectedFeature.properties.code}`} onError={(event) => event.currentTarget.remove()} />{selectedImages.length > 1 && <><button type="button" className="property-photo-arrow previous" aria-label="Ảnh trước" onClick={() => setActiveImageIndex((index) => (index - 1 + selectedImages.length) % selectedImages.length)}>‹</button><button type="button" className="property-photo-arrow next" aria-label="Ảnh tiếp theo" onClick={() => setActiveImageIndex((index) => (index + 1) % selectedImages.length)}>›</button><span className="property-photo-count">{activeImageIndex + 1} / {selectedImages.length}</span></>}</> : <div className="property-photo-empty"><span>▧</span><small>Chưa có ảnh bất động sản</small></div>}</div>
-              <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span>
+              <div className="mb-2 flex flex-wrap gap-1.5"><span className={`inline-flex rounded-full border px-2 py-1 text-[9px] font-medium ${selectedFeature.properties.listing_status === 'open' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : selectedFeature.properties.listing_status === 'sold' ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>{selectedFeature.properties.listing_status === 'open' ? 'Mở bán' : selectedFeature.properties.listing_status === 'sold' ? 'Đã bán' : 'Không bán'}</span><span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span></div>
               <div className="detail-field"><small>Số thửa / Mã hồ sơ</small><strong>{selectedFeature.properties.code}</strong></div>
               <div className="detail-field"><small>Địa chỉ</small><strong>{selectedFeature.properties.address || 'Chưa cập nhật'}</strong></div>
               <div className="grid grid-cols-2 gap-x-3">
@@ -818,6 +853,12 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
             </div>
             {getAuthToken() ? <button type="button" className="detail-action secondary" onClick={toggleSaved}>{saved ? 'Đã lưu · Bỏ lưu' : 'Lưu hồ sơ'}</button> : <a className="detail-action secondary" href="/login">Đăng nhập để lưu hồ sơ</a>}
             {saveError && <p className="px-4 pb-2 text-xs text-rose-700">{saveError}</p>}
+            {selectedFeature.properties.listing_status === 'open' && !getAuthToken() && <button type="button" className="detail-action" onClick={() => setAuthMode('login')}>Đăng nhập để yêu cầu mua</button>}
+            {selectedFeature.properties.listing_status === 'open' && getAuthToken() && selectedFeature.properties.can_inquire && <button type="button" className="detail-action" disabled={inquirySending} onClick={sendInquiry}>{inquirySending ? 'Đang xử lý yêu cầu…' : selectedFeature.properties.has_inquired ? 'Đã gửi yêu cầu mua' : 'Yêu cầu mua'}</button>}
+            {selectedFeature.properties.listing_status === 'open' && getAuthToken() && !selectedFeature.properties.can_inquire && <div className="detail-action secondary" aria-disabled="true">Bạn là người đăng hồ sơ này</div>}
+            {selectedFeature.properties.listing_status !== 'open' && <div className="detail-action secondary" aria-disabled="true">Hồ sơ hiện không mở bán</div>}
+            {inquiryError && <p className="px-4 pb-2 text-xs text-rose-700" role="alert">{inquiryError}</p>}
+            {inquiryNotice && <p className="px-4 pb-2 text-xs text-emerald-700" role="status">{inquiryNotice}</p>}
             <a className="detail-action" href={`/properties/${encodeURIComponent(selectedFeature.properties.code)}`}>Mở hồ sơ đầy đủ <span aria-hidden="true">›</span></a>
           </aside>}
         </section>

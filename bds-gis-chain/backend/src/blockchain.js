@@ -38,18 +38,19 @@ function stable(value) {
   return value;
 }
 
-function canonicalProperty(row) {
+function canonicalProperty(row, { includeListingStatus = true } = {}) {
   return stable({
     code: String(row.code || '').trim(), address: String(row.address || '').trim(),
     owner_name: row.owner_name ? String(row.owner_name).trim() : null,
     area: Number(row.area) || 0, type: row.type || '', price: row.price == null ? null : Number(row.price),
     boundary: row.boundary || null, location: row.location || null,
     description: row.description || null, document_status: row.document_status || 'Chưa cung cấp',
+    ...(includeListingStatus ? { listing_status: row.listing_status || 'closed' } : {}),
   });
 }
 
-function hashProperty(row) {
-  const canonical = canonicalProperty(row);
+function hashProperty(row, options) {
+  const canonical = canonicalProperty(row, options);
   const json = JSON.stringify(canonical);
   return { canonical, json, hash: crypto.createHash('sha256').update(json, 'utf8').digest('hex') };
 }
@@ -77,9 +78,14 @@ async function readHistory(code) {
   const count = Number(await reader.getHistoryCount(code));
   if (count > 500) throw new Error('Lịch sử vượt quá giới hạn truy vấn 500 phiên bản.');
   const items = [];
+  let logs = [];
+  try { logs = await reader.queryFilter(reader.filters.VersionRegistered(code), 0, 'latest'); } catch { /* Older providers may not support historic filters. */ }
   for (let version = 1; version <= count; version += 1) {
     const [dataHash, timestamp, registeredBy] = await reader.getVersion(code, version);
-    items.push({ version, dataHash: dataHash.slice(2).toLowerCase(), timestamp: Number(timestamp), registeredBy });
+    const log = logs.find((item) => Number(item.args.version) === version);
+    items.push({ version, dataHash: dataHash.slice(2).toLowerCase(), timestamp: Number(timestamp), registeredBy,
+      source: 'legacy-v1', contractAddress: await reader.getAddress(), chainId: (await provider.getNetwork()).chainId.toString(),
+      blockNumber: log?.blockNumber ?? null, logIndex: log?.index ?? log?.logIndex ?? null, txHash: log?.transactionHash ?? null });
   }
   return items;
 }
@@ -95,4 +101,4 @@ async function writeVersion(code, hash) {
   return { txHash: receipt.hash, blockNumber: receipt.blockNumber, chainVersion: event ? Number(event.args.version) : null };
 }
 
-module.exports = { hashProperty, status, readHistory, writeVersion };
+module.exports = { canonicalProperty, hashProperty, status, readHistory, writeVersion };

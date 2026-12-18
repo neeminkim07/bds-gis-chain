@@ -4,13 +4,18 @@
   "private": true,
   "scripts": {
     "node": "hardhat node",
+    "archive:export": "node scripts/archive-chain.js export",
+    "archive:watch": "node scripts/archive-chain.js watch",
+    "archive:restore": "node scripts/archive-chain.js restore",
     "compile": "hardhat compile",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:upgrade:local": "hardhat run scripts/deploy-upgrade.js --network localhost",
+    "grant-writer:upgrade:local": "hardhat run scripts/grant-upgrade-writer.js --network localhost",
     "grant-writer:local": "hardhat run scripts/grant-writer.js --network localhost",
     "test": "hardhat test"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
-    "hardhat": "^2.22.0"
+    "hardhat": "2.29.2"
   }
 }
