@@ -5,6 +5,8 @@ const { requirePropertyWrite } = require('../propertyAccess');
 const { recordAudit } = require('../audit');
 const { inspectBoundary } = require('./gis');
 const { registerPropertyVersion, registerPropertyVersions } = require('../propertyVersions');
+const crypto = require('crypto');
+const blockchainUpgrade = require('../blockchainUpgrade');
 
 const router = express.Router();
 const TYPES = ['house', 'apartment', 'land', 'commercial'];
@@ -63,7 +65,7 @@ function validatePoint(location) {
   }
 }
 
-function readProperty(body) {
+function readProperty(body, { allowSold = false } = {}) {
   const { code, address, type } = body || {};
   if (typeof code !== 'string' || !/^[\p{L}\p{N}._-]{1,20}$/u.test(code.trim())) throw badRequest('code bắt buộc, tối đa 20 ký tự');
   if (typeof address !== 'string' || !address.trim() || address.trim().length > 255) throw badRequest('address bắt buộc, tối đa 255 ký tự');
@@ -72,27 +74,31 @@ function readProperty(body) {
   if (body.description != null && (typeof body.description !== 'string' || body.description.length > 1000)) throw badRequest('description tối đa 1000 ký tự');
   const documentStatus = body.document_status || 'Chưa cung cấp';
   if (!['Chưa cung cấp', 'Đã tiếp nhận', 'Cần bổ sung'].includes(documentStatus)) throw badRequest('document_status không hợp lệ');
+  const listingStatus = body.listing_status ?? 'closed';
+  if (!['open', 'closed', ...(allowSold ? ['sold'] : [])].includes(listingStatus)) throw badRequest('Trạng thái Đã bán chỉ được xác nhận khi người mua nhận chuyển giao hồ sơ.');
   if (body.boundary != null) validateGeometry(body.boundary, 'boundary');
   if (body.location != null) validatePoint(body.location);
   if (body.area == null && body.boundary == null) throw badRequest('Cần area hoặc boundary');
   const area = number(body.area, 'area', { min: Number.EPSILON, max: 9999999999.99 });
   const price = number(body.price, 'price', { min: 0, max: 9999999999999999 });
-  return { code: code.trim(), address: address.trim(), type, owner_name: body.owner_name?.trim() || null, area, price, boundary: body.boundary || null, location: body.location || null, description: body.description || null, document_status: documentStatus };
+  return { code: code.trim(), address: address.trim(), type, owner_name: body.owner_name?.trim() || null, area, price, boundary: body.boundary || null, location: body.location || null, description: body.description || null, document_status: documentStatus, listing_status: listingStatus };
 }
 
 function asyncRoute(handler) {
   return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 }
 
-const FIELDS = `id,code,owner_name,address,area,type,price,image_path,doc_path,created_by,created_at,updated_at,
-  document_status,description,ST_AsGeoJSON(location)::json AS location, ST_AsGeoJSON(boundary)::json AS boundary`;
+const FIELDS = `id,code,owner_name,address,area,type,price,image_path,doc_path,created_by,current_owner_id,created_at,updated_at,
+  document_status,listing_status,description,ST_AsGeoJSON(location)::json AS location, ST_AsGeoJSON(boundary)::json AS boundary`;
 
 function serializeProperty(row, req) {
-  const { doc_path: documentPath, created_by: createdBy, ...publicFields } = row;
+  const { doc_path: documentPath, created_by: createdBy, current_owner_id: currentOwnerId, has_inquired: hasInquired, listing_account: listingAccount, ...publicFields } = row;
   return {
     ...publicFields,
+    ...(listingAccount ? { listing_account: listingAccount } : {}),
     ...(req.user ? { doc_path: documentPath, created_by: createdBy } : {}),
-    can_edit: Boolean(req.user && (req.user.role === 'Admin' || createdBy === req.user.sub)),
+    ...(req.user ? { has_inquired: Boolean(hasInquired), can_inquire: row.listing_status === 'open' && currentOwnerId !== req.user.sub } : {}),
+    can_edit: Boolean(req.user && (req.user.role === 'Admin' || currentOwnerId === req.user.sub)),
   };
 }
 
@@ -109,22 +115,38 @@ router.get('/', asyncRoute(async (req, res) => {
   const search = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
   const region = typeof req.query.region === 'string' ? req.query.region.trim().slice(0, 80) : null;
   const mine = req.query.mine === '1' ? (req.user?.sub || -1) : null;
-  const params = [req.query.type || null, areaMin, areaMax, priceMin, priceMax, search, limit, (page - 1) * limit, region, mine];
-  const { rows } = await pool.query(`SELECT ${FIELDS}, COUNT(*) OVER()::int AS total_count FROM properties
-    WHERE deleted_at IS NULL AND ($1::text IS NULL OR type=$1) AND ($2::numeric IS NULL OR area >= $2) AND ($3::numeric IS NULL OR area <= $3)
+  const params = [req.query.type || null, areaMin, areaMax, priceMin, priceMax, search, limit, (page - 1) * limit, region, mine, req.user?.sub || null];
+  const { rows } = await pool.query(`SELECT ${FIELDS},
+      ($11::int IS NOT NULL AND EXISTS (SELECT 1 FROM property_inquiries pi WHERE pi.property_id=properties.id AND pi.interested_user_id=$11 AND pi.status='pending')) AS has_inquired,
+      COUNT(*) OVER()::int AS total_count FROM properties
+    WHERE deleted_at IS NULL AND (listing_status <> 'sold' OR ($10::int IS NOT NULL AND current_owner_id=$10))
+      AND ($1::text IS NULL OR type=$1) AND ($2::numeric IS NULL OR area >= $2) AND ($3::numeric IS NULL OR area <= $3)
       AND ($4::numeric IS NULL OR price >= $4) AND ($5::numeric IS NULL OR price <= $5)
       AND ($6::text IS NULL OR code ILIKE $6 ESCAPE '\\' OR address ILIKE $6 ESCAPE '\\')
       AND ($9::text IS NULL OR EXISTS (SELECT 1 FROM reference_features rf JOIN reference_layers rl ON rl.id=rf.layer_id AND rl.layer_type='study_area'
         WHERE ST_Covers(rf.geom,properties.location) AND (rf.properties->>'code'=$9 OR rf.properties->>'name'=$9 OR rf.properties->>'region_code'=$9 OR rf.properties->>'region_name'=$9)))
-      AND ($10::int IS NULL OR created_by=$10)
+      AND ($10::int IS NULL OR current_owner_id=$10)
     ORDER BY updated_at DESC,id LIMIT $7 OFFSET $8`, params);
   const total = rows[0]?.total_count || 0;
   res.json({ ok: true, data: rows.map(({ total_count, ...row }) => serializeProperty(row, req)), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 }));
 
+router.get('/by-code/:code', asyncRoute(async (req, res) => {
+  const code = String(req.params.code || '').trim();
+  const { rows } = await pool.query(`SELECT ${FIELDS},
+      ($2::int IS NOT NULL AND EXISTS (SELECT 1 FROM property_inquiries pi WHERE pi.property_id=properties.id AND pi.interested_user_id=$2 AND pi.status='pending')) AS has_inquired,
+      (SELECT jsonb_build_object('username',u.username,'avatar_data',to_jsonb(u)->>'avatar_data','created_at',u.created_at)
+        FROM users u WHERE u.id=properties.current_owner_id AND u.is_active=TRUE) AS listing_account
+    FROM properties WHERE code=$1 AND deleted_at IS NULL`, [code, req.user?.sub || null]);
+  if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
+  res.json({ ok: true, data: serializeProperty(rows[0], req) });
+}));
+
 router.get('/:id', asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id]);
+  const { rows } = await pool.query(`SELECT ${FIELDS},
+    ($2::int IS NOT NULL AND EXISTS (SELECT 1 FROM property_inquiries pi WHERE pi.property_id=properties.id AND pi.interested_user_id=$2 AND pi.status='pending')) AS has_inquired
+    FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id, req.user?.sub || null]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
   res.json({ ok: true, data: serializeProperty(rows[0], req) });
 }));
@@ -138,9 +160,9 @@ const UPSERT = `WITH geom AS (
       ST_SetSRID(ST_GeomFromGeoJSON($11::text),4326)::geometry(Point,4326)
     END AS selected_location
 )
-INSERT INTO properties(code,owner_name,address,area,type,price,location,boundary,description,document_status,created_by)
+INSERT INTO properties(code,owner_name,address,area,type,price,location,boundary,description,document_status,created_by,current_owner_id,listing_status)
 SELECT $1,$2,$3,COALESCE($4,ROUND(ST_Area(boundary::geography)::numeric,2)),$5,$6,
-       CASE WHEN boundary IS NULL THEN selected_location ELSE ST_PointOnSurface(boundary)::geometry(Point,4326) END,boundary,$8,$9,$10
+       CASE WHEN boundary IS NULL THEN selected_location ELSE ST_PointOnSurface(boundary)::geometry(Point,4326) END,boundary,$8,$9,$10,$10,$12
 FROM geom WHERE boundary IS NULL OR (NOT ST_IsEmpty(boundary) AND ST_IsValid(boundary))
 RETURNING ${FIELDS}`;
 
@@ -166,7 +188,7 @@ router.post('/bulk', requireAuth, requireRole('Admin'), asyncRoute(async (req, r
         if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
       }
       const upsert = await client.query(`${UPSERT.replace('RETURNING', 'ON CONFLICT(code) DO UPDATE SET owner_name=EXCLUDED.owner_name,address=EXCLUDED.address,area=EXCLUDED.area,type=EXCLUDED.type,price=EXCLUDED.price,location=EXCLUDED.location,boundary=EXCLUDED.boundary,description=EXCLUDED.description,document_status=EXCLUDED.document_status,updated_at=now() WHERE properties.deleted_at IS NULL RETURNING')}`,
-      [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null]);
+      [property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null,property.listing_status]);
       if (!upsert.rows[0]) throw badRequest(`Mã ${property.code} thuộc hồ sơ đã lưu trữ và không thể nhập lại.`);
       savedProperties.push(upsert.rows[0]);
     }
@@ -192,31 +214,151 @@ router.post('/bulk', requireAuth, requireRole('Admin'), asyncRoute(async (req, r
 
 router.post('/', requireAuth, asyncRoute(async (req, res) => {
   const property = readProperty(req.body);
+  const duplicate = await pool.query('SELECT id FROM properties WHERE lower(code)=lower($1) AND deleted_at IS NULL', [property.code]);
+  if (duplicate.rows[0]) return res.status(409).json({ ok: false, error: { code: 'PROPERTY_EXISTS', message: 'Mã hồ sơ đã tồn tại. Hãy mở hồ sơ trong mục Hồ sơ của tôi để chỉnh sửa.' } });
   if (property.boundary) {
     const validation = await inspectBoundary(pool, property.boundary);
     const failures = validation.checks.filter((check) => check.status === 'fail');
     if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
   }
-  const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null]);
+  const { rows } = await pool.query(UPSERT, [property.code, property.owner_name, property.address, property.area, property.type, property.price, property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,req.user.sub,property.location ? JSON.stringify(property.location) : null,property.listing_status]);
   if (!rows[0]) return res.status(400).json({ ok: false, error: { code: 'INVALID_GEOMETRY', message: 'Ranh giới rỗng hoặc không tạo được polygon hợp lệ' } });
   const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'create', entityType: 'property', entityId: rows[0].id, summary: `Tạo hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
   res.status(201).json({ ok: true, data: { ...rows[0], blockchain } });
 }));
 
+router.post('/:id/inquiries', requireAuth, asyncRoute(async (req, res) => {
+  const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const propertyResult = await client.query(`SELECT id,code,current_owner_id,listing_status FROM properties
+      WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, [id]);
+    const property = propertyResult.rows[0];
+    if (!property) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
+    }
+    if (property.listing_status !== 'open') {
+      await client.query('ROLLBACK');
+      const sold = property.listing_status === 'sold';
+      return res.status(409).json({ ok: false, error: { code: sold ? 'LISTING_SOLD' : 'LISTING_CLOSED', message: sold ? 'Hồ sơ đã bán, không nhận yêu cầu mua.' : 'Hồ sơ hiện không mở bán.' } });
+    }
+    if (property.current_owner_id == null) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ ok: false, error: { code: 'LISTING_OWNER_UNAVAILABLE', message: 'Hồ sơ chưa được gắn với tài khoản người đăng.' } });
+    }
+    if (property.current_owner_id === req.user.sub) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ ok: false, error: { code: 'OWN_LISTING', message: 'Bạn không thể gửi yêu cầu quan tâm cho hồ sơ của mình.' } });
+    }
+    const inserted = await client.query(`INSERT INTO property_inquiries(property_id,interested_user_id)
+      VALUES($1,$2) ON CONFLICT(property_id,interested_user_id) DO UPDATE
+      SET status='pending',created_at=now() WHERE property_inquiries.status='declined' RETURNING id,created_at`, [id, req.user.sub]);
+    let inquiry = inserted.rows[0];
+    if (!inquiry) {
+      const existing = await client.query("SELECT id,created_at FROM property_inquiries WHERE property_id=$1 AND interested_user_id=$2 AND status='pending'", [id, req.user.sub]);
+      inquiry = existing.rows[0];
+    }
+    await client.query('COMMIT');
+    return res.status(inserted.rowCount ? 201 : 200).json({ ok: true, data: { sent: true, alreadySent: !inserted.rowCount, propertyCode: property.code, created_at: inquiry.created_at } });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}));
+
+router.delete('/:id/inquiries', requireAuth, asyncRoute(async (req, res) => {
+  const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
+  const { rowCount } = await pool.query('DELETE FROM property_inquiries WHERE property_id=$1 AND interested_user_id=$2', [id, req.user.sub]);
+  res.json({ ok: true, data: { cancelled: rowCount > 0, alreadyCancelled: rowCount === 0 } });
+}));
+
+router.post('/:id/transfers', requireAuth, asyncRoute(async (req, res) => {
+  const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
+  const buyerId = number(req.body?.buyer_user_id, 'buyer_user_id', { required: true, min: 1, integer: true });
+  const chain = await blockchainUpgrade.status();
+  if (!chain.connected || !chain.transferReady || !chain.registrarAuthorized) return res.status(503).json({ok:false,error:{code:'TRANSFER_CONTRACT_NOT_READY',message:!chain.transferReady?'Contract chuyển nhượng V2 chưa sẵn sàng trên Hardhat local.':'Backend signer chưa có quyền registrar; hãy cấp quyền trong contract mới.'}});
+  const client = await pool.connect();
+  let property;
+  let transfer;
+  let sellerWallet;
+  let buyerWallet;
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(`SELECT id,code,current_owner_id,listing_status FROM properties
+      WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, [id]);
+    property = result.rows[0];
+    if (!property) { await client.query('ROLLBACK'); return res.status(404).json({ ok:false,error:{code:'NOT_FOUND',message:'Không tìm thấy hồ sơ.'} }); }
+    if (property.current_owner_id !== req.user.sub) { await client.query('ROLLBACK'); return res.status(403).json({ ok:false,error:{code:'NOT_OWNER',message:'Chỉ tài khoản đang quản lý hồ sơ mới được đề nghị chuyển.'} }); }
+    if (property.listing_status !== 'open') { await client.query('ROLLBACK'); return res.status(409).json({ ok:false,error:{code:'LISTING_NOT_OPEN',message:'Chỉ hồ sơ đang Mở bán mới chuyển được.'} }); }
+    if (buyerId === req.user.sub) { await client.query('ROLLBACK'); return res.status(400).json({ ok:false,error:{code:'INVALID_BUYER',message:'Không thể chuyển hồ sơ cho chính mình.'} }); }
+    const walletResult = await client.query(`SELECT users.id,COALESCE(verified_user_wallets.wallet_address,users.wallet_address) AS wallet_address,
+        verified_user_wallets.verified_at AS wallet_verified_at FROM users LEFT JOIN verified_user_wallets ON verified_user_wallets.user_id=users.id
+      WHERE users.id=ANY($1::int[])`, [[req.user.sub,buyerId]]);
+    const seller = walletResult.rows.find((user) => Number(user.id) === Number(req.user.sub));
+    const buyer = walletResult.rows.find((user) => Number(user.id) === Number(buyerId));
+    if (!seller?.wallet_verified_at || !buyer?.wallet_verified_at || !seller.wallet_address || !buyer.wallet_address) { await client.query('ROLLBACK'); return res.status(409).json({ok:false,error:{code:'WALLET_LINK_REQUIRED',message:'Người bán và người mua cần tự liên kết, xác minh ví MetaMask trước.'}}); }
+    sellerWallet=seller.wallet_address; buyerWallet=buyer.wallet_address;
+    const inquiry = await client.query("SELECT 1 FROM property_inquiries WHERE property_id=$1 AND interested_user_id=$2 AND status='pending'", [id,buyerId]);
+    if (!inquiry.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({ ok:false,error:{code:'BUYER_HAS_NOT_INQUIRED',message:'Chỉ có thể chọn người đã gửi yêu cầu mua hồ sơ.'} }); }
+    const key = await blockchainUpgrade.propertyKey(client,id);
+    const inserted = await client.query(`INSERT INTO property_transfers(property_id,seller_user_id,buyer_user_id,status,chain_status,property_key)
+      VALUES($1,$2,$3,'pending_buyer','awaiting_wallet',$4) RETURNING *`, [id,req.user.sub,buyerId,key]);
+    transfer = inserted.rows[0];
+    const transferKey=`0x${crypto.randomBytes(32).toString('hex')}`;
+    const operationId=blockchainUpgrade.opaqueId();
+    await client.query(`UPDATE property_transfers SET transfer_key=$2,operation_id=$3,chain_id=$4,contract_address=$5,deployment_id=$6 WHERE id=$1`,
+      [transfer.id,transferKey,operationId,chain.chainId,chain.transferAddress,chain.deploymentId]);
+    transfer.transfer_key=transferKey; transfer.operation_id=operationId; transfer.property_key=key;
+    await client.query(`INSERT INTO blockchain_operations(operation_id,operation_type,property_id,transfer_id,actor_user_id,chain_id,contract_address,deployment_id)
+      VALUES($1,'propose',$2,$3,$4,$5,$6,$7)`, [operationId,id,transfer.id,req.user.sub,chain.chainId,chain.transferAddress,chain.deploymentId]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(()=>{});
+    if (error.code === '23505') return res.status(409).json({ok:false,error:{code:'TRANSFER_PENDING',message:'Đã có đề nghị chuyển hồ sơ đang chờ xác nhận.'}});
+    throw error;
+  } finally { client.release(); }
+  let managerInitialization;
+  const initializationOperation=blockchainUpgrade.opaqueId();
+  await pool.query(`INSERT INTO blockchain_operations(operation_id,operation_type,property_id,transfer_id,actor_user_id,chain_id,contract_address,deployment_id)
+    VALUES($1,'initialize',$2,$3,$4,$5,$6,$7)`,[initializationOperation,id,transfer.id,req.user.sub,chain.chainId,chain.transferAddress,chain.deploymentId]);
+  try {
+    managerInitialization=await blockchainUpgrade.initializeManager(transfer.property_key,sellerWallet,async(txHash)=>{
+      await pool.query(`UPDATE blockchain_operations SET tx_hash=$2,status='submitted',updated_at=now() WHERE operation_id=$1`,[initializationOperation,txHash]);
+    });
+    if(managerInitialization.initialized){
+      await pool.query(`UPDATE blockchain_operations SET status='confirmed',block_number=$2,updated_at=now() WHERE operation_id=$1`,[initializationOperation,managerInitialization.blockNumber]);
+      await pool.query('UPDATE property_chain_keys SET manager_initialized=TRUE WHERE property_id=$1',[id]);
+    }else await pool.query('DELETE FROM blockchain_operations WHERE operation_id=$1',[initializationOperation]);
+    await pool.query(`UPDATE property_transfers SET chain_status='awaiting_wallet',chain_message=NULL WHERE id=$1`,[transfer.id]);
+  }
+  catch (error) {
+    await pool.query(`UPDATE property_transfers SET chain_message=$2,sync_status='sync_required' WHERE id=$1`,[transfer.id,'Khởi tạo ví quản lý chưa hoàn tất; hãy thử lại thao tác đề nghị.']).catch(()=>{});
+    await pool.query(`UPDATE blockchain_operations SET status=CASE WHEN tx_hash IS NULL THEN 'failed' ELSE 'sync_required' END,
+      error_message='Khởi tạo ví quản lý cần được kiểm tra lại.',updated_at=now() WHERE operation_id=$1`,[initializationOperation]).catch(()=>{});
+    return res.status(409).json({ok:false,error:{code:'CHAIN_MANAGER_INIT_FAILED',message:`${error.message||'Không khởi tạo được ví quản lý trên contract.'} Đề nghị được giữ lại; hãy thử lại từ trang yêu cầu mua.`}});
+  }
+  await recordAudit(req,{action:'transfer_offer',entityType:'property',entityId:id,summary:`Đề nghị chuyển hồ sơ ${property.code}`,metadata:{transferId:transfer.id,buyerUserId:buyerId}});
+  res.status(201).json({ok:true,data:{transfer:{id:transfer.id,status:'pending_buyer',operationId:transfer.operation_id.trim(),transferKey:transfer.transfer_key.trim(),propertyKey:transfer.property_key.trim(),buyerWallet,actorAddress:sellerWallet,expiresAt:null},managerInitialization,blockchain:{chainId:chain.chainId,contractAddress:chain.transferAddress,deploymentId:chain.deploymentId,abi:blockchainUpgrade.TRANSFER_ABI}}});
+}));
+
 router.put('/:id', requireAuth, requirePropertyWrite, asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
-  const property = readProperty(req.body);
+  const existing = await pool.query('SELECT listing_status FROM properties WHERE id=$1 AND deleted_at IS NULL', [id]);
+  if (!existing.rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
+  const property = readProperty(req.body, { allowSold: existing.rows[0].listing_status === 'sold' });
   if (property.boundary) {
     const validation = await inspectBoundary(pool, property.boundary, id);
     const failures = validation.checks.filter((check) => check.status === 'fail');
     if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
   }
-  const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,
+  const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,listing_status=$14,
     boundary=CASE WHEN $8::jsonb IS NULL THEN boundary ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3))::geometry(MultiPolygon,4326) END,
     location=CASE WHEN $8::jsonb IS NOT NULL THEN ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326)
       WHEN $11::jsonb IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON($11::text),4326)::geometry(Point,4326) ELSE location END,
-    updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($12::boolean OR created_by=$13) RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,property.location ? JSON.stringify(property.location) : null,req.user.role==='Admin',req.user.sub]);
+    updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($12::boolean OR current_owner_id=$13) RETURNING ${FIELDS}`, [id,property.code,property.owner_name,property.address,property.area,property.type,property.price,property.boundary ? JSON.stringify(property.boundary) : null,property.description,property.document_status,property.location ? JSON.stringify(property.location) : null,req.user.role==='Admin',req.user.sub,property.listing_status]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ' } });
   const blockchain = await registerPropertyVersion(rows[0]);
   await recordAudit(req, { action: 'update', entityType: 'property', entityId: rows[0].id, summary: `Cập nhật hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code } });
@@ -225,7 +367,7 @@ router.put('/:id', requireAuth, requirePropertyWrite, asyncRoute(async (req, res
 
 router.delete('/:id', requireAuth, requirePropertyWrite, asyncRoute(async (req, res) => {
   const id = number(req.params.id, 'id', { required: true, min: 1, integer: true });
-  const { rows } = await pool.query('UPDATE properties SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($2::boolean OR created_by=$3) RETURNING id,code', [id,req.user.role==='Admin',req.user.sub]);
+  const { rows } = await pool.query('UPDATE properties SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL AND ($2::boolean OR current_owner_id=$3) RETURNING id,code', [id,req.user.role==='Admin',req.user.sub]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ đang hoạt động' } });
   await recordAudit(req, { action: 'delete', entityType: 'property', entityId: id, summary: `Lưu trữ hồ sơ ${rows[0].code}`, metadata: { code: rows[0].code, softDeleted: true } });
   res.json({ ok: true, data: { id, code: rows[0].code, deleted: true, softDeleted: true } });

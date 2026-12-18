@@ -171,7 +171,7 @@ router.get('/radius', asyncRoute(async (req, res) => {
   const { rows } = await pool.query(`SELECT id,code,address,area,type,price,
       ST_Distance(location::geography,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography)::numeric(14,2) AS distance_m,
       ST_AsGeoJSON(location)::json AS location
-    FROM properties WHERE deleted_at IS NULL AND location IS NOT NULL
+    FROM properties WHERE deleted_at IS NULL AND listing_status <> 'sold' AND location IS NOT NULL
       AND ST_DWithin(location::geography,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography,$3)
     ORDER BY distance_m`, [lon,lat,radius]);
   res.json({ ok: true, data: rows, units: { distance: 'm' } });
@@ -183,7 +183,7 @@ router.post('/intersects', asyncRoute(async (req, res) => {
       SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($1),4326)),3))::geometry(MultiPolygon,4326) AS geom
     )
     SELECT p.id,p.code,p.address,p.area,p.type,p.price,ST_AsGeoJSON(p.boundary)::json AS boundary
-    FROM properties p,g WHERE p.deleted_at IS NULL AND p.boundary IS NOT NULL AND ST_Intersects(p.boundary,g.geom) ORDER BY p.id`, [JSON.stringify(area)]);
+    FROM properties p,g WHERE p.deleted_at IS NULL AND p.listing_status <> 'sold' AND p.boundary IS NOT NULL AND ST_Intersects(p.boundary,g.geom) ORDER BY p.id`, [JSON.stringify(area)]);
   res.json({ ok: true, data: rows });
 }));
 
@@ -205,7 +205,7 @@ router.get('/statistics', asyncRoute(async (_req, res) => {
         COALESCE(NULLIF(BTRIM(f.properties->>'region_name'),''),NULLIF(BTRIM(f.properties->>'name'),''),NULLIF(BTRIM(f.properties->>'region_code'),''),'Vùng '||f.id::text) AS region_name,
         COUNT(p.id)::int AS property_count,COALESCE(SUM(p.area),0)::numeric(16,2) AS area_m2
       FROM reference_features f JOIN reference_layers l ON l.id=f.layer_id AND l.layer_type='study_area'
-      LEFT JOIN properties p ON p.deleted_at IS NULL AND p.location IS NOT NULL AND ST_Covers(f.geom,p.location)
+      LEFT JOIN properties p ON p.deleted_at IS NULL AND p.listing_status <> 'sold' AND p.location IS NOT NULL AND ST_Covers(f.geom,p.location)
       GROUP BY f.id,f.properties ORDER BY region_name,f.id`),
   ]);
   res.json({ ok: true, data: { summary: summary.rows[0], by_type: byType.rows, by_region: byRegion.rows, units: { area: 'm2', price: 'VND' } } });

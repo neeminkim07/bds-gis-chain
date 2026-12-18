@@ -1,16 +1,45 @@
 const express = require('express');
 const pool = require('../db');
 const { requireRole } = require('../auth');
-const { hashProperty, status, readHistory, writeVersion } = require('../blockchain');
+const { hashProperty, status, readHistory } = require('../blockchain');
+const blockchainUpgrade = require('../blockchainUpgrade');
+const { registerPropertyVersion, syncPropertyVersionOperation } = require('../propertyVersions');
 const { recordAudit } = require('../audit');
 
 const router = express.Router();
-const FIELDS = `id,code,owner_name,address,area,type,price,created_at,updated_at,document_status,description,
+const FIELDS = `id,code,owner_name,address,area,type,price,created_at,updated_at,document_status,listing_status,description,
   ST_AsGeoJSON(location)::json AS location, ST_AsGeoJSON(boundary)::json AS boundary`;
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
 
-router.get('/status', asyncRoute(async (_req, res) => res.json({ ok: true, data: await status() })));
+async function persistUpgradeDeployment(state){
+  if(!state.connected||!state.deploymentId)return;
+  const entries=[['property-version-v2',state.versionAddress,state.versionReady],['property-transfer-v2',state.transferAddress,state.transferReady]];
+  for(const [type,address,ready] of entries){
+    if(!ready||!address)continue;
+    await pool.query(`INSERT INTO blockchain_deployments(chain_id,genesis_hash,contract_address,contract_type,deployment_id,deployed_at)
+      VALUES($1,$2,$3,$4,$5,now()) ON CONFLICT(chain_id,contract_address,deployment_id)
+      DO UPDATE SET genesis_hash=EXCLUDED.genesis_hash,contract_type=EXCLUDED.contract_type`,
+    [state.chainId,state.genesisHash,address,type,state.deploymentId]);
+  }
+}
+
+router.get('/status', asyncRoute(async (_req, res) => {
+  const [legacy, upgrade] = await Promise.all([status(), blockchainUpgrade.status()]);
+  await persistUpgradeDeployment(upgrade);
+  res.json({ ok: true, data: { ...legacy, upgrade } });
+}));
+
+router.get('/config', asyncRoute(async (_req, res) => {
+  const state = await blockchainUpgrade.status();
+  await persistUpgradeDeployment(state);
+  res.json({ ok: true, data: {
+    chainId: state.chainId, genesisHash: state.genesisHash, deploymentId: state.deploymentId,
+    versionAddress: state.versionAddress, transferAddress: state.transferAddress,
+    versionAbi: blockchainUpgrade.VERSION_ABI, transferAbi: blockchainUpgrade.TRANSFER_ABI,
+    versionReady: state.versionReady, transferReady: state.transferReady,
+  } });
+}));
 
 router.get('/properties', asyncRoute(async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
@@ -52,24 +81,104 @@ router.get('/ledger', requireRole('Admin'), asyncRoute(async (req, res) => {
   res.json({ ok: true, data: rows.map(({ total_count, ...row }) => row), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 }));
 
+router.post('/operations/:operationId/sync', asyncRoute(async (req,res)=>{
+  const operationId=String(req.params.operationId||'');
+  if(!/^0x[0-9a-f]{64}$/i.test(operationId))return res.status(400).json({ok:false,error:{code:'INVALID_OPERATION',message:'Mã thao tác không hợp lệ.'}});
+  const found=await pool.query(`SELECT o.property_id,p.current_owner_id FROM blockchain_operations o
+    JOIN properties p ON p.id=o.property_id WHERE o.operation_id=$1 AND o.operation_type='version'`,[operationId]);
+  if(!found.rows[0])return res.status(404).json({ok:false,error:{code:'OPERATION_NOT_FOUND',message:'Không tìm thấy thao tác ghi phiên bản.'}});
+  if(req.user.role!=='Admin'&&Number(found.rows[0].current_owner_id)!==Number(req.user.sub)){
+    const related=await pool.query('SELECT 1 FROM property_transfers WHERE property_id=$1 AND (seller_user_id=$2 OR buyer_user_id=$2) LIMIT 1',[found.rows[0].property_id,req.user.sub]);
+    if(!related.rowCount)return res.status(403).json({ok:false,error:{code:'FORBIDDEN',message:'Bạn không có quyền đồng bộ lịch sử hồ sơ này.'}});
+  }
+  const result=await syncPropertyVersionOperation(operationId);
+  res.json({ok:true,data:result});
+}));
+
 router.get('/:code', asyncRoute(async (req, res) => {
   const code = String(req.params.code || '').trim();
-  const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE code=$1 AND deleted_at IS NULL`, [code]);
+  const { rows } = await pool.query(`SELECT ${FIELDS},current_owner_id FROM properties WHERE code=$1 AND deleted_at IS NULL`, [code]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
   const property = rows[0];
+  if (req.user.role !== 'Admin' && Number(property.current_owner_id) !== Number(req.user.sub)) {
+    const related = await pool.query(`SELECT 1 FROM property_transfers WHERE property_id=$1
+      AND (seller_user_id=$2 OR buyer_user_id=$2) LIMIT 1`, [property.id, req.user.sub]);
+    if (!related.rowCount) return res.status(403).json({ ok: false, error: { code: 'HISTORY_FORBIDDEN', message: 'Lịch sử chi tiết chỉ dành cho người quản lý hồ sơ, các bên mua/bán liên quan và Admin.' } });
+  }
   const current = hashProperty(property);
-  const [chainStatus, historyResult, dbHistory] = await Promise.all([
+  const legacyCurrent = hashProperty(property, { includeListingStatus: false });
+  const keyResult = await pool.query('SELECT property_key FROM property_chain_keys WHERE property_id=$1', [property.id]);
+  const propertyKey = keyResult.rows[0]?.property_key?.trim() || null;
+  const upgradeState = await blockchainUpgrade.status();
+  const [chainStatus, historyResult, newHistoryResult, transferHistoryResult, dbHistory, transferDbHistory] = await Promise.all([
     status(), readHistory(code).then((history) => ({ history, error: null })).catch((error) => ({ history: [], error: error.message })),
-    pool.query('SELECT version,data_hash,tx_hash,created_at FROM property_versions WHERE property_id=$1 ORDER BY version DESC', [property.id]),
+    propertyKey ? blockchainUpgrade.readVersionHistory(propertyKey).then((history) => ({ history, error: null })).catch((error) => ({ history: [], error: error.message })) : Promise.resolve({ history: [], error: null }),
+    propertyKey ? blockchainUpgrade.readTransferHistory(propertyKey).then((history) => ({ history, error: null })).catch((error) => ({ history: [], error: error.message })) : Promise.resolve({ history: [], error: null }),
+    pool.query(`SELECT v.id,v.version,v.chain_version,v.data_json,v.data_hash,v.tx_hash,v.created_at,m.chain_id,m.contract_address,m.contract_version,
+      m.deployment_id,m.block_number,m.log_index,m.operation_id,m.data_salt,m.chain_commitment,o.status AS operation_status
+      FROM property_versions v LEFT JOIN property_version_chain_metadata m ON m.version_id=v.id
+      LEFT JOIN blockchain_operations o ON o.operation_id=m.operation_id WHERE v.property_id=$1 ORDER BY v.version ASC`, [property.id]),
+    pool.query(`SELECT t.status,t.created_at,t.responded_at,t.completed_at,t.expires_at,t.proposal_tx_hash,t.response_tx_hash,t.chain_id,t.contract_address,t.deployment_id,t.block_number,t.log_index,
+        seller.username AS seller_username,buyer.username AS buyer_username
+      FROM property_transfers t LEFT JOIN users seller ON seller.id=t.seller_user_id LEFT JOIN users buyer ON buyer.id=t.buyer_user_id
+      WHERE t.property_id=$1 ORDER BY t.created_at ASC,t.id ASC`,[property.id]),
   ]);
   const history = historyResult.history;
-  const latest = history.at(-1) || null;
+  const newHistory = newHistoryResult.history;
+  const latest = newHistory.at(-1) || history.at(-1) || null;
   let integrity = 'NOT_REGISTERED';
-  if (!chainStatus.connected) integrity = 'NODE_OFFLINE';
-  else if (!chainStatus.contractReady) integrity = 'CONTRACT_NOT_READY';
-  else if (historyResult.error) integrity = 'READ_ERROR';
-  else if (latest) integrity = latest.dataHash === current.hash ? 'MATCH' : 'MODIFIED';
-  res.json({ ok: true, data: { property, currentHash: current.hash, canonicalData: current.canonical, integrity, blockchain: { ...chainStatus, readError: historyResult.error, latest, history }, database: { history: dbHistory.rows } } });
+  const latestDatabaseVersion = latest?.source === 'v2' && latest.operationId
+    ? dbHistory.rows.find((row) => row.operation_id?.trim().toLowerCase() === latest.operationId.toLowerCase())
+    : dbHistory.rows.at(-1);
+  const expectedCommitment = latestDatabaseVersion?.data_salt
+    ? blockchainUpgrade.saltedCommitment(JSON.stringify(current.canonical), latestDatabaseVersion.data_salt.trim()).commitment.slice(2).toLowerCase()
+    : null;
+  const chainVersionMatches = latest?.source === 'v2'
+    ? Boolean(expectedCommitment && latest.commitment.slice(2).toLowerCase() === expectedCommitment)
+    : latest ? latest.dataHash === current.hash || latest.dataHash === legacyCurrent.hash : false;
+  if (!chainStatus.connected && !upgradeState.connected) integrity = 'NODE_OFFLINE';
+  else if (!history.length && !newHistory.length) integrity = historyResult.error || newHistoryResult.error ? 'READ_ERROR' : 'NOT_REGISTERED';
+  else integrity = chainVersionMatches ? 'MATCH' : 'MODIFIED';
+  const listingStatusIntegrity = latest?.source === 'legacy-v1' && latest.dataHash === legacyCurrent.hash ? 'NOT_RECORDED'
+    : !latest ? 'NOT_REGISTERED' : integrity;
+  const historyGroups = new Map();
+  for (const item of [...history, ...newHistory]) {
+    const groupKey = `${item.chainId || 'unknown'}:${item.deploymentId || item.contractAddress || item.source || 'unknown'}`;
+    if (!historyGroups.has(groupKey)) historyGroups.set(groupKey, []);
+    historyGroups.get(groupKey).push(item);
+  }
+  // Block order is comparable only within the same chain deployment. Keep old
+  // and new deployments as separate source groups instead of implying a total order.
+  const chainHistory = [...historyGroups.values()].flatMap((items) => items.sort((a, b) =>
+    (Number(a.blockNumber ?? 0) - Number(b.blockNumber ?? 0)) || (Number(a.logIndex ?? 0) - Number(b.logIndex ?? 0))));
+  let previous = null;
+  const v2EventsByOperation=new Map(newHistory.filter((event)=>event.operationId).map((event)=>[event.operationId.toLowerCase(),event]));
+  const databaseHistory = dbHistory.rows.map((row) => {
+    const snapshot = row.data_json || {};
+    const changes = previous ? Object.keys(snapshot).filter((field) => JSON.stringify(previous[field]) !== JSON.stringify(snapshot[field]))
+      .map((field) => ({ field, oldValue: previous[field] ?? null, newValue: snapshot[field] ?? null })) : [];
+    previous = snapshot;
+    const { data_json, ...metadata } = row;
+    let chainSourceStatus='source_unrecorded';
+    if(metadata.contract_version==='v2'){
+      const event=v2EventsByOperation.get(metadata.operation_id?.trim().toLowerCase());
+      if(event&&event.txHash?.toLowerCase()===metadata.tx_hash?.toLowerCase()&&event.deploymentId?.toLowerCase()===metadata.deployment_id?.trim().toLowerCase())chainSourceStatus='verified_on_recorded_deployment';
+      else chainSourceStatus=metadata.deployment_id?.trim().toLowerCase()===upgradeState.deploymentId?.toLowerCase()?'event_not_found':'deployment_unavailable';
+    }
+    return { ...metadata, snapshot, changes,chainSourceStatus };
+  }).reverse();
+  const transferHistory=[...transferHistoryResult.history].map((event)=>{
+    const related=transferDbHistory.rows.find((row)=>row.proposal_tx_hash?.toLowerCase()===event.txHash?.toLowerCase()||row.response_tx_hash?.toLowerCase()===event.txHash?.toLowerCase());
+    return {...event,sellerUsername:related?.seller_username||null,buyerUsername:related?.buyer_username||null,
+      chainId:event.chainId||upgradeState.chainId,contractAddress:event.contractAddress||upgradeState.transferAddress,deploymentId:event.deploymentId||upgradeState.deploymentId};
+  });
+  const transferDatabaseHistory=transferDbHistory.rows.map((row)=>({...row,
+    chainSourceStatus:transferHistory.some((event)=>event.txHash&&[row.proposal_tx_hash,row.response_tx_hash].includes(event.txHash)&&event.deploymentId?.toLowerCase()===row.deployment_id?.trim().toLowerCase())?'verified_on_recorded_deployment':!row.deployment_id?'source_unrecorded':row.deployment_id.trim().toLowerCase()!==upgradeState.deploymentId?.toLowerCase()?'deployment_unavailable':'event_not_found'}));
+  const pendingOperations=await pool.query(`SELECT operation_id,status,tx_hash,created_at,error_message FROM blockchain_operations
+    WHERE property_id=$1 AND operation_type='version' AND status IN ('submitted','sync_required') ORDER BY created_at DESC`,[property.id]);
+  res.json({ ok: true, data: { property, currentHash: current.hash, canonicalData: current.canonical, integrity, listingStatusIntegrity,
+    blockchain: { ...chainStatus, upgrade: upgradeState, readError: historyResult.error, versionV2ReadError: newHistoryResult.error, transferReadError:transferHistoryResult.error, historyOrder: 'sorted_within_chain_deployment_only', latest, history: chainHistory,transferHistory },
+    database: { history: databaseHistory,transfers:transferDatabaseHistory,pendingOperations:pendingOperations.rows } } });
 }));
 
 router.post('/sync/:id', requireRole('Admin'), asyncRoute(async (req, res) => {
@@ -103,27 +212,10 @@ router.post('/register/:id', requireRole('Admin'), asyncRoute(async (req, res) =
   const { rows } = await pool.query(`SELECT ${FIELDS} FROM properties WHERE id=$1 AND deleted_at IS NULL`, [id]);
   if (!rows[0]) return res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy hồ sơ.' } });
   const property = rows[0];
-  const { hash, canonical } = hashProperty(property);
-  const state = await status();
-  if (!state.connected || !state.contractReady || !state.writerConfigured || !state.writerAuthorized) return res.status(503).json({ ok: false, error: { code: 'BLOCKCHAIN_UNAVAILABLE', message: !state.connected ? 'Node blockchain chưa kết nối.' : !state.contractReady ? 'Smart contract chưa được deploy/cấu hình.' : !state.writerConfigured ? 'Backend chưa cấu hình khóa ký giao dịch.' : 'Địa chỉ ký giao dịch chưa được cấp quyền writer trong contract.' }, data: state });
-  let tx;
-  try { tx = await writeVersion(property.code, hash); }
-  catch (error) {
-    res.status(502).json({ ok: false, error: { code: 'BLOCKCHAIN_TRANSACTION_FAILED', message: error.message || 'Giao dịch blockchain thất bại.' } });
-    return;
-  }
-  try {
-    const chainVersion = tx.chainVersion || (await readHistory(property.code)).at(-1)?.version;
-    if (!chainVersion) throw new Error('Không đọc được số phiên bản từ event của giao dịch.');
-    const versionResult = await pool.query(`INSERT INTO property_versions(property_id,version,chain_version,data_json,data_hash,tx_hash,created_at)
-      SELECT $1,COALESCE(MAX(version),0)+1,$2,$3::jsonb,$4,$5,now() FROM property_versions WHERE property_id=$1
-      RETURNING id,property_id,version,chain_version,data_hash,tx_hash,created_at`, [id, chainVersion, JSON.stringify(canonical), hash, tx.txHash]);
-    await recordAudit(req, { action: 'register_hash', entityType: 'property', entityId: id, summary: `Ghi hash hồ sơ ${property.code} lên blockchain`, metadata: { code: property.code, databaseVersion: versionResult.rows[0].version, chainVersion, txHash: tx.txHash, blockNumber: tx.blockNumber } });
-    res.status(201).json({ ok: true, data: { ...versionResult.rows[0], blockNumber: tx.blockNumber, integrity: 'MATCH', databaseSynced: true } });
-  } catch (error) {
-    await recordAudit(req, { action: 'register_hash', entityType: 'property', entityId: id, summary: `Chain đã ghi hash ${property.code}, database chưa đồng bộ`, metadata: { code: property.code, txHash: tx.txHash, blockNumber: tx.blockNumber, databaseSynced: false } });
-    res.status(202).json({ ok: true, message: 'Giao dịch đã được xác nhận trên chain nhưng lịch sử database chưa đồng bộ.', data: { txHash: tx.txHash, blockNumber: tx.blockNumber, dataHash: hash, integrity: 'MATCH', databaseSynced: false, syncError: error.code || 'DATABASE_ERROR' } });
-  }
+  const result=await registerPropertyVersion(property);
+  await recordAudit(req, { action: 'register_hash', entityType: 'property', entityId: id, summary: `Ghi commitment phiên bản hồ sơ ${property.code} lên blockchain`, metadata: { operationId: result.operationId, txHash: result.txHash, status: result.status } });
+  const httpStatus=result.status==='confirmed'?201:result.status==='sync_required'?202:503;
+  res.status(httpStatus).json({ok:result.status!=='failed',message:result.message,data:{...result,integrity:result.status==='confirmed'?'MATCH':'PENDING',databaseSynced:result.status==='confirmed'}});
 }));
 
 module.exports = router;

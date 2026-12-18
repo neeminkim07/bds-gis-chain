@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS properties (
     id         SERIAL PRIMARY KEY,
     code       VARCHAR(20)   NOT NULL UNIQUE,
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    current_owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     owner_name VARCHAR(100),
     address    VARCHAR(255)  NOT NULL,
     area       NUMERIC(12,2) NOT NULL CHECK (area > 0),
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS properties (
     location   geometry(Point, 4326),
     boundary   geometry(MultiPolygon, 4326),
     document_status VARCHAR(50) NOT NULL DEFAULT 'Chưa cung cấp',
+    listing_status VARCHAR(10) NOT NULL DEFAULT 'closed',
     description TEXT,
     image_path VARCHAR(255),
     doc_path   VARCHAR(255),
@@ -47,11 +49,23 @@ CREATE TABLE IF NOT EXISTS properties (
 );
 
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS document_status VARCHAR(50) NOT NULL DEFAULT 'Chưa cung cấp';
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS listing_status VARCHAR(10) NOT NULL DEFAULT 'closed';
+DO $$ DECLARE constraint_definition text; BEGIN
+  SELECT pg_get_constraintdef(oid) INTO constraint_definition FROM pg_constraint
+    WHERE conname='properties_listing_status_check' AND conrelid='properties'::regclass;
+  IF constraint_definition IS NOT NULL AND position('sold' IN constraint_definition)=0 THEN
+    ALTER TABLE properties DROP CONSTRAINT properties_listing_status_check;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='properties_listing_status_check' AND conrelid='properties'::regclass) THEN
+    ALTER TABLE properties ADD CONSTRAINT properties_listing_status_check CHECK (listing_status IN ('open','closed','sold'));
+  END IF;
+END $$;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS image_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS doc_path VARCHAR(255);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS current_owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS property_images (
     id          SERIAL PRIMARY KEY,
@@ -84,6 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_properties_type ON properties (type);
 CREATE INDEX IF NOT EXISTS idx_properties_area ON properties (area);
 CREATE INDEX IF NOT EXISTS idx_properties_active_updated ON properties (updated_at DESC, id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_properties_created_by ON properties (created_by, updated_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_properties_current_owner ON properties (current_owner_id, updated_at DESC) WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS app_migrations (
     version    VARCHAR(120) PRIMARY KEY,
@@ -104,6 +119,47 @@ CREATE TABLE IF NOT EXISTS recent_properties (
     PRIMARY KEY (user_id, property_id)
 );
 CREATE INDEX IF NOT EXISTS idx_recent_properties_user_viewed ON recent_properties (user_id, last_viewed_at DESC);
+
+CREATE TABLE IF NOT EXISTS property_inquiries (
+    id SERIAL PRIMARY KEY,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    interested_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','declined')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (property_id, interested_user_id)
+);
+ALTER TABLE property_inquiries ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'pending';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='property_inquiries_status_check' AND conrelid='property_inquiries'::regclass) THEN
+    ALTER TABLE property_inquiries ADD CONSTRAINT property_inquiries_status_check CHECK (status IN ('pending','declined'));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_property_inquiries_property_created ON property_inquiries (property_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS property_transfers (
+    id SERIAL PRIMARY KEY,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    seller_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    buyer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'pending_buyer'
+        CHECK (status IN ('pending_buyer','completed','declined','cancelled')),
+    chain_key VARCHAR(64) UNIQUE,
+    chain_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (chain_status IN ('pending','confirmed','failed','sync_required')),
+    chain_message TEXT,
+    transfer_hash CHAR(64),
+    chain_version BIGINT,
+    tx_hash VARCHAR(80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    responded_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_property_transfers_pending_property
+    ON property_transfers (property_id) WHERE status='pending_buyer';
+CREATE INDEX IF NOT EXISTS idx_property_transfers_seller_completed
+    ON property_transfers (seller_user_id, completed_at DESC) WHERE status='completed';
+CREATE INDEX IF NOT EXISTS idx_property_transfers_buyer_pending
+    ON property_transfers (buyer_user_id, created_at DESC) WHERE status='pending_buyer';
 
 CREATE TABLE IF NOT EXISTS property_versions (
     id          SERIAL PRIMARY KEY,

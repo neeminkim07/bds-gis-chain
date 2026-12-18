@@ -1,5 +1,86 @@
 # Bộ trường hợp kiểm thử GIS-CHAIN
 
+## 0. Mốc Git và phần thay đổi cần kiểm tra
+
+Mốc so sánh là `origin/duc` / `HEAD` commit `6ad89802ef94f1d99b3d862a0f185f91fe19bb3a` (`Merge pull request #15 from neeminkim07/khiem`, 15/12/2026). Branch `duc` hiện trùng mốc này, nhưng working tree có thay đổi chưa commit và tệp mới chưa được push. Vì vậy bạn bè chỉ pull Git sẽ chưa thấy các thay đổi dưới đây; muốn test chúng phải nhận đúng bản working tree hoặc chờ commit/push.
+
+| Phần | Khác với commit mốc | Tệp tiêu biểu | Cách kiểm tra thủ công |
+|---|---|---|---|
+| Hồ sơ và dữ liệu | Thêm trạng thái rao bán, chủ quản hiện tại, yêu cầu mua, chuyển giao, ví đã xác minh và metadata thao tác Blockchain. Migration mới bổ sung bảng/cột; không yêu cầu tạo lại database. | `db/01_schema.sql`, `backend/migrations/20261218_blockchain_upgrade.sql`, `backend/src/migrate.js` | Tạo yêu cầu mua, xử lý yêu cầu, hoàn tất chuyển giao; kiểm tra chủ mới, trạng thái và hồ sơ đã bán. |
+| API/nghiệp vụ | Thêm xác minh ví, gửi/hủy yêu cầu mua, danh sách yêu cầu nhận, chuẩn bị/ký bước chuyển giao, đồng bộ operation và lịch sử xác minh. | `backend/src/routes/auth.js`, `properties.js`, `account.js`, `verify.js`, `backend/src/blockchainUpgrade.js`, `propertyVersions.js` | Làm theo các bước web; kiểm tra quyền bằng tài khoản người mua, người bán và tài khoản không liên quan. |
+| Ví và Blockchain V2 | Thêm contract commitment phiên bản và chuyển giao bằng định danh opaque; V1 vẫn là nguồn lịch sử cũ. | `contracts/contracts/PropertyVersionRegistryV2.sol`, `PropertyTransferRegistry.sol`, `frontend/src/lib/blockchainWallet.js` | Liên kết MetaMask thử nghiệm, ký đề nghị/chấp nhận, xem lịch sử phiên bản/chuyển giao. |
+| Bản đồ và giao diện | Bản đồ cho khách xem hồ sơ; thêm trang chi tiết, yêu cầu mua, chuyển hồ sơ, tab hồ sơ đã bán và thao tác trạng thái rao bán. | `frontend/src/pages/GISMapPage.jsx`, `PropertyDetailPage.jsx`, `MyPropertiesPage.jsx`, `ReceivedInquiriesPage.jsx`, `TransfersPage.jsx`, `ProfilePage.jsx`, `App.jsx` | Làm theo các bước web bên dưới bằng tài khoản Khách, User, người bán và người mua. |
+| Hardhat archive | Thêm archive giao dịch local, watcher và restore; cấu hình genesis/account cố định, ghim Hardhat 2.29.2. Đây là thay đổi ngoài giao diện. | `contracts/scripts/archive-chain.js`, `contracts/hardhat.config.js`, `contracts/package.json`, `.gitignore` | Tester kiểm tra luồng Blockchain trên web; người vận hành đối chiếu watcher/archive riêng vì ứng dụng chưa có màn hình trạng thái archive. |
+| Tài liệu/API/test | Cập nhật hướng dẫn và hợp đồng API cùng test case so với commit mốc. | `README.md`, `API.md`, `TEST_CASES.md` | Dùng bảng đối chiếu này để biết màn hình và luồng mới cần tập trung test. |
+
+Các thay đổi trong working tree gồm cả những phần được phát triển trước tính năng archive ở lượt này. Bảng này mô tả delta so với commit Git mốc, không khẳng định mọi thay đổi đều vừa được tạo trong một lượt.
+
+### Danh sách tệp so với commit mốc
+
+Các đường dẫn dưới đây tính từ thư mục `bds-gis-chain/`. **Đã sửa** nghĩa là tệp đã có ở commit mốc nhưng nội dung working tree khác; **tệp mới** nghĩa là chưa có trong commit đó.
+
+- **Đã sửa — tài liệu/schema/backend:** `.gitignore`, `API.md`, `README.md`, `TEST_CASES.md`, `db/01_schema.sql`, `backend/scripts/import-geojson.js`, `backend/src/blockchain.js`, `migrate.js`, `propertyAccess.js`, `propertyVersions.js`, `backend/src/routes/account.js`, `attachments.js`, `auth.js`, `gis.js`, `properties.js`, `users.js`, `verify.js`, `backend/test/blockchain.test.js`, `backend/test/property-versions.test.js`.
+- **Tệp mới — backend:** `backend/migrations/20261218_blockchain_upgrade.sql`, `backend/src/blockchainUpgrade.js`.
+- **Đã sửa — contracts:** `contracts/hardhat.config.js`, `contracts/package.json`.
+- **Tệp mới — contracts:** `contracts/contracts/PropertyTransferRegistry.sol`, `PropertyVersionRegistryV2.sol`, `contracts/scripts/archive-chain.js`, `deploy-upgrade.js`, `grant-upgrade-writer.js`, `contracts/test/PropertyTransferRegistry.test.js`, `PropertyVersionRegistryV2.test.js`.
+- **Đã sửa — frontend:** `frontend/package.json`, `package-lock.json`, `frontend/src/App.jsx`, `components/AccountMenu.jsx`, `index.css`, `pages/AdminUsersPage.jsx`, `GISMapPage.jsx`, `MyPropertiesPage.jsx`, `ProfilePage.jsx`.
+- **Tệp mới — frontend:** `frontend/src/lib/blockchainWallet.js`, `frontend/src/pages/PropertyDetailPage.jsx`, `ReceivedInquiriesPage.jsx`, `TransfersPage.jsx`.
+- **Dữ liệu local, không thuộc Git:** `contracts/chain-archive/` bị `.gitignore` bỏ qua. Khi tester chỉ pull Git, archive này không tự được tải về.
+
+## Hướng dẫn test tay trên web — không cần chạy lệnh
+
+Người kiểm thử chỉ cần trình duyệt. Người vận hành phải mở sẵn website, backend, database và Hardhat node; contract V2 phải được deploy/cấp quyền, có tài khoản User/Admin và MetaMask với ví Hardhat thử nghiệm. Tester không mở terminal, không chỉnh `.env`, không sửa database. Dùng hồ sơ DEMO/QA; thao tác lưu hoặc ký sẽ tạo dữ liệu và giao dịch thật trên môi trường local.
+
+### A. Khách xem bản đồ và hồ sơ
+
+1. Mở trang bản đồ khi chưa đăng nhập. Tìm một địa chỉ, chọn loại hình hoặc xã/phường, rồi mở một marker.
+2. Mở chi tiết hồ sơ. Xác nhận khách xem được thông tin và ảnh; hồ sơ không có ảnh thì vùng ảnh trống/placeholder theo giao diện.
+3. Với hồ sơ Mở bán, nhấn **Yêu cầu mua**. Website yêu cầu đăng nhập; khách không tạo được yêu cầu.
+
+**Đạt khi:** tìm kiếm đưa bản đồ tới địa chỉ, hồ sơ mở được và khách không thể gửi yêu cầu mua khi chưa đăng nhập.
+
+### B. User gửi hoặc hủy yêu cầu mua
+
+1. Đăng nhập bằng User thử nghiệm khác chủ hồ sơ. Mở hồ sơ Mở bán trên bản đồ.
+2. Nhấn **Yêu cầu mua**. Xác nhận nút đổi thành **Đã gửi yêu cầu mua**.
+3. Nhấn lại nút đó; hộp xác nhận hủy xuất hiện. Chọn hủy và xác nhận yêu cầu biến mất/cho gửi lại.
+4. Thử cùng thao tác trên hồ sơ Không bán hoặc hồ sơ của chính tài khoản. Hệ thống phải chặn phù hợp.
+
+**Đạt khi:** yêu cầu chỉ tạo một lần, hủy có xác nhận và quyền được kiểm tra theo chủ hồ sơ/trạng thái.
+
+### C. Người bán nhận và xử lý yêu cầu
+
+1. Đăng nhập bằng tài khoản đang quản lý hồ sơ. Mở menu tài khoản → **Yêu cầu mua**.
+2. Xác nhận thấy người mua, mã hồ sơ và thời điểm yêu cầu. Mở bản đồ/chi tiết hồ sơ từ yêu cầu.
+3. Thử **Từ chối** với một yêu cầu DEMO; xác nhận hộp hỏi và kiểm tra yêu cầu không còn ở trạng thái chờ.
+4. Với yêu cầu khác, nhấn **Xác nhận**, chọn người mua và xác nhận các hộp thoại. Người bán ký đề nghị trong MetaMask.
+
+**Đạt khi:** chỉ người quản lý hồ sơ thấy và xử lý được yêu cầu của hồ sơ mình; giao diện báo rõ nếu ví/chain chưa sẵn sàng.
+
+### D. Người mua ký nhận chuyển giao
+
+1. Đăng nhập bằng tài khoản người mua đã được chọn. Mở **Chuyển hồ sơ** từ menu tài khoản.
+2. Mở đề nghị đang chờ và chọn chấp nhận. Kiểm tra MetaMask hiển thị tài khoản người mua và giao dịch trên Hardhat Local; xác nhận giao dịch.
+3. Quay lại web sau khi giao dịch được xác nhận. Kiểm tra trạng thái chuyển giao hoàn tất, hồ sơ xuất hiện trong danh sách do người mua quản lý và không còn là hồ sơ đang bán của người bán.
+4. Đăng nhập lại bằng người bán, mở Trang cá nhân → **Hồ sơ đã bán** và kiểm tra hồ sơ cùng người mua/thời điểm.
+
+**Đạt khi:** seller và buyer ký bằng đúng ví đã liên kết; quyền quản lý đổi sang buyer; hồ sơ bán xong ẩn khỏi bản đồ và có lịch sử.
+
+### E. Liên kết ví và lịch sử Blockchain
+
+1. Mở Trang cá nhân → **Ví MetaMask**. Kết nối MetaMask vào mạng Hardhat Local, chain ID `31337`.
+2. Nhấn **Liên kết MetaMask**, chọn đúng tài khoản thử nghiệm và ký thông điệp. Đây là chữ ký liên kết, không phải giao dịch trả phí.
+3. Mở chi tiết hồ sơ đã sửa/chuyển giao. Xem **Lịch sử phiên bản trên chain** và **Lịch sử chuyển nhượng trên chain**; kiểm tra hash/tx, contract, block và trạng thái khớp thao tác vừa làm.
+4. Thử tài khoản không liên quan. Tài khoản đó không được xem các giá trị cũ/mới chi tiết nếu không có quyền.
+
+**Đạt khi:** UI không báo đã ghi/xác nhận trước receipt; lịch sử phân biệt nguồn contract và không lộ nội dung cho tài khoản không có quyền.
+
+### Giới hạn kiểm thử chỉ bằng web
+
+Web hiện không có trang hiển thị trạng thái archive Hardhat. Tester có thể xác nhận giao dịch/hồ sơ trên giao diện; không thể chỉ nhìn web để chứng minh archive đã được ghi xuống đĩa hoặc restore thành công. Người vận hành kiểm tra phần này riêng; không yêu cầu tester chạy lệnh.
+
+Ghi `Pass`, `Fail` hoặc `Blocked` cho từng luồng. Nếu MetaMask chưa ở chain `31337`, contract chưa sẵn sàng hoặc người vận hành chưa bật watcher, ghi `Blocked` kèm tiền điều kiện; không ghi lỗi giao diện là lỗi Blockchain nếu chưa kiểm tra trạng thái môi trường.
+
 ## 1. Mục đích và phạm vi
 
 Bộ test case này dùng để kiểm thử thủ công các luồng hiện có của ứng dụng: đăng ký/đăng nhập, phân quyền, quản lý hồ sơ bất động sản, bản đồ GIS, lớp dữ liệu tham chiếu, kiểm tra hình học, xác minh hash trên blockchain, nhật ký quản trị và các route giao diện.
@@ -56,6 +137,13 @@ Các test case không xác nhận tính pháp lý của hồ sơ hoặc độ ch
 | PROP-12 | P1 | Admin | File không hợp lệ hoặc vượt giới hạn | Chọn JSON sai, GeoJSON sai cấu trúc, hơn 500 hồ sơ hoặc file trên 10 MB | Báo lỗi cụ thể; không ghi một phần dữ liệu. |
 | PROP-13 | P1 | Admin | Hồ sơ đã lưu | Tải ảnh JPEG/PNG/WebP và tài liệu PDF; tải lại trang rồi mở tệp | Tệp được lưu với tên ngẫu nhiên; ảnh tối đa 10 MB, PDF tối đa 20 MB; tệp cũ được thay thế an toàn. |
 | PROP-14 | P1 | User/Admin | Có hồ sơ | User thử upload; Admin gửi sai loại hoặc nội dung giả mạo MIME | User bị từ chối; file sai bị từ chối và không đổi metadata hiện có. |
+| SALE-01 | P1 | User | Có hồ sơ cũ và database đã migrate | Mở danh sách hồ sơ và tạo hồ sơ mới | Hồ sơ cũ/mới mặc định “Không bán”; dữ liệu cũ và tệp đính kèm vẫn còn nguyên. |
+| SALE-02 | P1 | User | Có hồ sơ của mình | Chỉnh sửa trạng thái `closed` → `open`, lưu rồi tải lại | UI hiện “Mở bán”; hồ sơ vẫn trên bản đồ; có phiên bản hash mới nếu chain sẵn sàng. |
+| SALE-03 | P1 | User | Hồ sơ đang `open` | Khách xem hồ sơ rồi thử gửi; sau đó User đăng nhập và gửi | Khách được yêu cầu đăng nhập; User gửi thành công và thấy trạng thái đã gửi. |
+| SALE-04 | P1 | User | Hồ sơ đang `closed` | Tài khoản khác gọi API gửi yêu cầu hoặc bấm thao tác trên UI | API từ chối và UI ghi rõ hồ sơ không mở bán. |
+| SALE-05 | P1 | User | User A có hồ sơ `open`; User B đã gửi yêu cầu | B gửi lần nữa; A mở `/inquiries`; User C thử gọi API nhận | B không tạo bản trùng; A thấy username, mã/địa chỉ hồ sơ và thời điểm; C không xem được yêu cầu của A. |
+| SALE-06 | P1 | User | Có hồ sơ `open` của User A | A thử gửi yêu cầu cho chính hồ sơ của mình | UI không hiển thị nút gửi; API từ chối nếu gọi trực tiếp. |
+| SALE-07 | P1 | User | Hồ sơ đã ghi phiên bản sau khi thay đổi trạng thái | Đổi `listing_status` trực tiếp trong PostgreSQL rồi xác minh | Trang/API xác minh báo dữ liệu không khớp hash mới nhất; thông tin người quan tâm không nằm trên chain. |
 
 ## 4. Bản đồ GIS và lớp tham chiếu
 
@@ -106,6 +194,19 @@ Các test case không xác nhận tính pháp lý của hồ sơ hoặc độ ch
 | CHAIN-10 | P1 | Admin | Node, contract và writer sẵn sàng | Tạo rồi sửa hồ sơ qua giao diện | Mỗi thao tác tạo/sửa nhận phiên bản mới; DB lưu hash, tx hash và chain version. |
 | CHAIN-11 | P1 | Admin | Node đang tắt | Tạo hồ sơ, bật node lại, thử ghi từ trang xác minh | Hồ sơ vẫn được lưu; giao diện không báo ghi thành công giả; có thể đăng ký lại sau khi chain sẵn sàng. |
 | CHAIN-12 | P1 | Admin | Node, contract và writer sẵn sàng; GeoJSON có ít nhất hai hồ sơ | Nhập nhiều hồ sơ mới/cập nhật cùng một request | Mỗi hồ sơ nhận phiên bản chain riêng theo thứ tự; API trả trạng thái từng mã và tổng số xác nhận. |
+
+### Nâng cấp V2 — kiểm thử cần chạy trên Hardhat local
+
+Các ca dưới đây là kịch bản thủ công, chưa được tính là đạt nếu chưa chạy với node local, migration mới, deployment V2 và hai tài khoản MetaMask thử nghiệm.
+
+| ID | Ưu tiên | Điều kiện | Thao tác | Kết quả mong đợi |
+|---|---|---|---|---|
+| V2-WALLET-01 | P1 | User chưa liên kết ví | Liên kết ví bằng chữ ký hợp lệ; thử chữ ký sai, nonce đã dùng và nonce quá 5 phút | Chỉ chữ ký đúng được liên kết; nonce dùng một lần; địa chỉ ví đã liên kết với tài khoản khác bị từ chối. |
+| V2-VERSION-01 | P1 | Node, hai contract mới và backend writer sẵn sàng | Tạo/sửa hồ sơ, rồi thử DB lỗi sau khi receipt thành công và gọi đồng bộ lại | Có commitment salted cùng provenance; đồng bộ theo operation ID/tx hash không tạo phiên bản trùng. |
+| V2-HISTORY-01 | P1 | Có lịch sử legacy V1 và V2 | Mở lịch sử hồ sơ với tài khoản có quyền và tài khoản không liên quan | Đọc nguồn V1/V2 tách biệt; hiện chain/contract/deployment/block/log/tx; chặn người không có quyền xem snapshot và giá trị cũ/mới. |
+| V2-TRANSFER-01 | P1 | Seller/buyer đã liên kết MetaMask, hồ sơ mở bán, buyer đã gửi yêu cầu | Seller đề nghị; buyer chấp nhận; kiểm tra listing và tài khoản quản lý | Seller phải ký đề nghị; buyer phải ký nhận; chỉ receipt đúng mới cập nhật current manager và tạo phiên bản hồ sơ. |
+| V2-TRANSFER-02 | P1 | Đề nghị đang chờ | Buyer từ chối, seller hủy, thử ký sai ví, thử chấp nhận sau 7 ngày, ghi nhận hết hạn | Chỉ đúng vai trò được xử lý; quá hạn không thể nhận; mỗi trạng thái terminal không thể nhận lại và seller tạo được đề nghị mới. |
+| V2-RECOVERY-01 | P1 | Transaction đã mined nhưng PostgreSQL không đồng bộ | Khởi động lại backend/trình duyệt, mở lại hộp yêu cầu hoặc lịch sử và thử đồng bộ | Hiện “đã xác nhận trên chain, đang đồng bộ”; retry dùng lại transaction/operation cũ, không phát sinh giao dịch hoặc phiên bản lặp. |
 | CHAIN-13 | P1 | Admin | GeoJSON hợp lệ; node tắt | Nhập nhiều hồ sơ | DB commit thành công; response nêu từng mã chưa ghi chain; không báo Blockchain thành công giả. |
 
 ## 7. Tài khoản, nhật ký và các trang phụ
@@ -157,3 +258,14 @@ Khi thực hiện, thêm các cột sau vào bản sao của bảng test hoặc 
 | Backend health/migration | Pass | Kết nối DB local thành công qua cấu hình hiện có; `npm run migrate` hoàn tất, `/api/health` trả HTTP 200. Không thay đổi root `.env` hoặc xóa volume. |
 
 Nếu một test bị chặn do database, lớp GIS, Hardhat node hoặc quyền Admin chưa được cấu hình, ghi `Blocked` và nêu rõ tiền điều kiện còn thiếu; không ghi là `Fail` của chức năng.
+
+### Kết quả archive Hardhat — 18/12/2026
+
+| Kiểm tra | Kết quả | Bằng chứng/Giới hạn |
+|---|---|---|
+| Archive node hiện tại | Pass | Export chain `31337` từ genesis đến block 4; mỗi block có transaction đã ký và receipt; tx hash tính lại khớp. Archive nằm trong `contracts/chain-archive/`, bị Git bỏ qua. |
+| Restore lịch sử hiện có | Pass | Replay trên node phụ cổng `18545`; genesis, deployment V2, địa chỉ contract, tx hash, receipt, event và trạng thái contract khớp. Block hash đầu cuối trong lần chạy này cũng khớp. |
+| Watch và replay trạng thái mới | Pass | Trên archive tạm, watcher lưu giao dịch block 5; thêm phiên bản hồ sơ, khởi tạo manager, đề nghị/chấp nhận chuyển nhượng ở block 6–9; node phụ replay đến block 9 và xác minh storage, event, tx hash. Không ghi giao dịch test vào archive thật. |
+| Archive hỏng/sai chain | Pass | Sửa timestamp block 1 trong archive tạm: restore từ chối checksum. Đổi chain ID và checksum manifest: restore từ chối chain mismatch. Cả hai lần node kiểm tra vẫn ở block 0. |
+| Contract tests | Pass | `npm test`: 8/8 đạt. |
+| Phạm vi môi trường | Pass | Không sửa `.env`, không chạy migration hoặc thay đổi database; node chính `localhost:8545` không dùng cho replay test. |

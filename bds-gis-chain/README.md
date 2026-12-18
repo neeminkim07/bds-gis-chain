@@ -1,5 +1,9 @@
 # BĐS GIS + Blockchain
 
+## Ghi chú cho người kiểm thử
+
+Checklist test tay trên web và bảng khác biệt so với bản Git đã đẩy nằm trong [TEST_CASES.md](TEST_CASES.md). Mốc so sánh là `origin/duc` commit `6ad89802ef94f1d99b3d862a0f185f91fe19bb3a`. Working tree hiện có thay đổi chưa commit/push; người chỉ pull commit này sẽ chưa có các luồng được liệt kê. Tester không cần chạy lệnh nếu người vận hành đã mở sẵn website, backend, database và Hardhat.
+
 Backend hiện dùng Express, PostgreSQL/PostGIS (`pg`) và JWT bearer token. Mật khẩu được băm bằng Node.js `crypto.scrypt`; role được lưu trong bảng `users` với hai giá trị `Admin`/`User`.
 
 ## Chạy dự án đã cài
@@ -138,14 +142,18 @@ Sai thông tin hoặc tài khoản có role không hợp lệ trả HTTP 401 v�
 | `PATCH /api/auth/me/password` | User hoặc Admin, cần Bearer token và mật khẩu hiện tại |
 | `GET /api/users` | Admin, cần Bearer token; hỗ trợ tìm kiếm và phân trang |
 | `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id` | Admin quản lý tài khoản; không thể tự khóa/hạ quyền/xóa hoặc gỡ Admin cuối cùng |
-| `GET /api/properties*`, `GET /api/gis/*`, đọc ảnh hồ sơ | Public; token tùy chọn để trả cờ quyền sửa |
+| `GET /api/properties*`, `GET /api/gis/*`, đọc ảnh hồ sơ | Public; token tùy chọn để trả cờ quyền sửa/gửi yêu cầu |
+| `POST /api/properties/:id/inquiries` | User hoặc Admin đã đăng nhập; chỉ hồ sơ Mở bán của tài khoản khác |
 | `GET /api/properties/:id/attachments/document` | User hoặc Admin, cần Bearer token |
 | `POST /api/properties`, `PUT/DELETE /api/properties/:id`, upload ảnh/PDF | User đăng nhập với hồ sơ do mình tạo; Admin được thao tác mọi hồ sơ |
 | `POST /api/properties/bulk`, quản lý lớp GIS | Admin, cần Bearer token |
 | `/api/account/saved*`, `/api/account/recent*` | User hoặc Admin, cần Bearer token |
+| `GET /api/account/inquiries/received` | User hoặc Admin, chỉ xem yêu cầu của hồ sơ do tài khoản hiện tại tạo |
 | `GET /api/geocode?q=...` | Public; proxy Nominatim, chỉ tìm khi gửi request rõ ràng |
 
 API CRUD hồ sơ, GIS và quản trị tài khoản được khai báo trong `backend/src/routes/`. Không có tài khoản Admin mặc định hoặc API công khai tự nâng quyền; Admin đầu tiên phải được cấp bởi người vận hành trực tiếp trong database. Middleware kiểm tra trạng thái và role hiện tại từ database trên mỗi request đã xác thực, nên đổi role có hiệu lực ngay với backend. Đăng xuất/đăng nhập lại để menu frontend cập nhật role đang lưu trong phiên.
+
+Hồ sơ có trạng thái rao bán `open` (Mở bán), `closed` (Không bán) hoặc `sold` (Đã bán), mặc định `closed` cho dữ liệu hiện có và hồ sơ mới. Chỉ người mua được người bán chọn và xác nhận mới đưa hồ sơ sang Đã bán; trạng thái này ẩn hồ sơ khỏi bản đồ, tìm kiếm theo bán kính/giao cắt và thống kê vùng. Người bán xem yêu cầu tại menu tài khoản → **Yêu cầu mua**, chọn một tài khoản đã gửi yêu cầu, và chờ người mua xác nhận trong **Chuyển hồ sơ**. Khi được xác nhận, `current_owner_id` chuyển sang người mua; `created_by` vẫn lưu người tạo ban đầu. Người bán xem hoàn tất giao dịch trong tab **Hồ sơ đã bán** tại Trang cá nhân. Mỗi tài khoản gửi tối đa một yêu cầu mua cho mỗi hồ sơ; người gửi có thể huỷ yêu cầu trước khi người bán tạo đề nghị chuyển. Thay đổi hồ sơ tạo phiên bản hash Blockchain; việc hoàn tất chuyển giao cũng neo một cam kết hash riêng lên chain. Thông tin tài khoản không được ghi trực tiếp lên Blockchain. Đây là chuyển quyền quản lý hồ sơ trong ứng dụng, không thay thế thủ tục pháp lý chuyển quyền sử dụng đất.
 
 Chi tiết endpoint, tham số lọc, định dạng GeoJSON và ví dụ request xem tại [API.md](API.md).
 
@@ -184,11 +192,122 @@ Lệnh deploy in ra địa chỉ `PropertyRegistry` và lưu vào `contracts/dep
 
 Khởi động lại backend sau khi đổi các biến này. Nếu dùng khóa account khác với chủ contract, cấp quyền từ thư mục `contracts/` bằng `npm run grant-writer:local`.
 
-Hardhat node local lưu trạng thái trong bộ nhớ. Khi dừng/khởi động lại node, lịch sử chain và contract trên node đó mất; cần deploy lại và ghi lại phiên bản muốn kiểm tra. PostgreSQL là database riêng, không bị xóa khi node Hardhat dừng.
+Hardhat node local lưu trạng thái trong bộ nhớ. Nếu đã bật archive, dùng mục **Lưu và khôi phục Hardhat local** để phát lại chain sau khi node dừng; không deploy lại contract trong lúc restore. Nếu chưa có archive hoặc archive bị mất, node mới không có lịch sử/contract cũ và cần triển khai lại như một chain mới. PostgreSQL là database riêng, không bị xóa khi node Hardhat dừng.
 
 Sau khi node và contract hoạt động, chạy `npm run blockchain:smoke` trong `backend/`. Lệnh ghi một hash kiểm tra có mã `SMOKE-*`, đọc lại lịch sử on-chain để so hash và in transaction hash. Dữ liệu kiểm tra chỉ nằm trên node local và mất khi node được reset.
 
 Không có private key mặc định trong backend. Contract chỉ lưu hash SHA-256, không lưu hồ sơ hoặc dữ liệu cá nhân. Xác minh chỉ phát hiện khác biệt so với hash đã ghi; không xác nhận quyền sở hữu hoặc tính pháp lý.
+
+### Cài đặt phần bổ sung trên máy thành viên nhóm
+
+Các phần V2 và archive được mô tả dưới đây đang có trong working tree nhưng chưa nằm ở `origin/duc` commit `6ad8980`. Thành viên nhóm cần nhận đúng source đã cập nhật sau khi được push/chia sẻ; chỉ pull commit mốc hiện tại sẽ thiếu các tệp V2 và archive.
+
+Trong từng thư mục, cài dependencies:
+
+```powershell
+cd backend
+npm install
+```
+
+```powershell
+cd frontend
+npm install
+```
+
+```powershell
+cd contracts
+npm install
+```
+
+Giữ nguyên `.env` đang dùng; không sao chép đè file mẫu. Mỗi máy cần `backend/.env` kết nối tới PostgreSQL local của máy đó, có `JWT_SECRET`, `BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545` và `BLOCKCHAIN_PRIVATE_KEY` là account thử nghiệm Hardhat được cấp writer. `CONTRACT_ADDRESS` tiếp tục trỏ tới PropertyRegistry V1; địa chỉ V2 được đọc từ `deployment-upgrade.local.json`. Không đưa `.env` hoặc khóa riêng lên Git.
+
+Với database hiện có, chạy migration cộng thêm từ `backend/` bằng `npm run migrate`, hoặc để `npm run dev` tự chạy migration trước khi khởi động server. Migration thêm schema cho ví, chủ quản hiện tại, yêu cầu mua, chuyển giao và blockchain operations; không yêu cầu xóa volume hay tạo database mới. Không chạy lại `db/01_schema.sql` thay cho migration trên database đang có.
+
+#### Trình tự cài đặt đầy đủ trên máy mới
+
+1. Cài Node.js phiên bản 20 trở lên, Git và Docker Desktop (để chạy PostgreSQL/PostGIS nếu chưa có database dùng được). Lấy source mới nhất đã chia sẻ; các phần được liệt kê ở đây chưa có trong `origin/duc` commit `6ad8980`.
+2. Cài dependencies trong ba thư mục như các lệnh phía trên. Không cần cài Hardhat toàn máy; `npm` dùng phiên bản trong `contracts/package.json`.
+3. Giữ file `backend/.env` riêng của máy và xác nhận database mà file này trỏ tới đang chạy. Trong `backend/`, chạy `npm run migrate`. Lệnh chỉ áp dụng migration bổ sung; không xóa DB, volume hay `.env`.
+4. Nếu cần một chain mới, mở terminal 1, chạy `cd contracts` rồi `npm run node` và để terminal mở. Với đúng node đó, ở terminal 2 chạy lần lượt:
+
+   ```powershell
+   cd contracts
+   npm run deploy:local
+   npm run deploy:upgrade:local
+   npm run grant-writer:upgrade:local
+   ```
+
+   Nếu source đã có deployment V1 và bạn đang khôi phục archive của chính deployment đó, **không chạy các lệnh deploy**; làm theo mục khôi phục archive.
+5. Thêm Hardhat Local vào MetaMask (RPC `http://127.0.0.1:8545`, Chain ID `31337`). Chỉ import tài khoản thử nghiệm do chính node Hardhat đang chạy in ra. Đăng nhập hai tài khoản GIS·CHAIN riêng, liên kết MetaMask trong **Trang cá nhân → Ví MetaMask**; dùng hai ví thử nghiệm khác nhau cho người bán và người mua.
+6. Khi node mới đã deploy xong, tạo archive ban đầu bằng `npm run archive:export`, sau đó bật `npm run archive:watch` ở terminal riêng. Hướng dẫn dừng/khôi phục chi tiết nằm ở mục **Lưu và khôi phục Hardhat local**.
+7. Khởi động backend bằng `cd backend; npm run dev` và frontend bằng `cd frontend; npm run dev`. Chạy backend sau khi node/contracts sẵn sàng để chức năng Blockchain hoạt động. Mỗi thành viên tự có `deployment-upgrade.local.json` và `chain-archive/`; nếu cần cùng lịch sử demo, phải sao lưu/chuyển archive cùng deployment tương ứng (không gửi `.env` hay private key).
+
+### Contract V2, MetaMask và lịch sử cũ
+
+Contract `PropertyRegistry` cùng `contracts/deployed-address.json` là nguồn lịch sử cũ. Không deploy lại file đó để nâng cấp. Contract V2 được deploy riêng; lệnh dưới đây không sửa `deployed-address.json` hay `.env` và ghi địa chỉ mới vào `contracts/deployment-upgrade.local.json`, tệp local bị Git bỏ qua:
+
+```powershell
+cd contracts
+npm run deploy:upgrade:local
+npm run grant-writer:upgrade:local
+```
+
+Lệnh cấp quyền đọc `BLOCKCHAIN_PRIVATE_KEY` từ `backend/.env` để xác định signer; không in private key. Account #0 deploy đã có quyền sẵn nếu cũng là signer backend. Giữ Hardhat node chạy trong lúc deploy và demo.
+
+Trong MetaMask thêm mạng Hardhat local (RPC `http://127.0.0.1:8545`, Chain ID `31337`). Muốn demo hai người dùng, import hai tài khoản thử nghiệm khác nhau từ danh sách account/private key mà tiến trình `npx hardhat node` in ra; có thể dùng Account #1 cho người bán và Account #2 cho người mua. Chỉ nhập các private key thử nghiệm của node local, tuyệt đối không nhập ví thật. Tại **Trang cá nhân → Ví MetaMask**, từng người ký thông điệp một lần để liên kết địa chỉ ví với tài khoản GIS·CHAIN. Khi chuyển nhượng, người bán và người mua tự ký các giao dịch tương ứng trong MetaMask.
+
+Backend đọc đồng thời contract cũ và contract V2; lịch sử cũ không được nhập lại. Giao diện đánh dấu nguồn V1/V2, còn PostgreSQL lưu chain, contract, phiên bản/deployment, block, log và transaction hash cho giao dịch mới. Nếu Hardhat bị reset, deploy mới sẽ có deployment ID riêng. PostgreSQL vẫn giữ snapshot cũ nhưng node mới không thể xác minh giao dịch của deployment đã mất.
+
+Các lần sửa thông tin hồ sơ vẫn do backend ký bằng `BLOCKCHAIN_PRIVATE_KEY`; MetaMask chỉ ký liên kết ví và chuyển nhượng. Contract V2 nhận mã hồ sơ ngẫu nhiên và commitment có salt, không nhận mã hồ sơ, địa chỉ hay thông tin cá nhân. Địa chỉ gửi giao dịch vẫn công khai trên chain. Đề nghị chuyển nhượng hết hạn sau 7 ngày theo thời gian block; người mua ký chấp nhận/từ chối, người bán ký hủy. Contract cho phép bất kỳ ví nào ghi nhận hết hạn; trong ứng dụng, tài khoản đã đăng nhập có thể mở MetaMask bất kỳ để gửi thao tác này, không cần liên kết ví trước.
+
+### Lưu và khôi phục Hardhat local
+
+Archive lưu transaction đã ký, receipt và thông tin block trong `contracts/chain-archive/`. Thư mục này bị Git bỏ qua; hãy sao lưu riêng nếu cần bảo vệ khi mất ổ đĩa hoặc thư mục dự án. Archive không chứa private key. Không sửa `.env` hoặc database khi chạy các lệnh này.
+
+Khi node hiện tại còn chạy, tạo archive ban đầu trước khi tắt node. Chạy trong terminal 1:
+
+```powershell
+cd contracts
+npm run archive:export
+```
+
+Sau khi export báo hoàn tất, mở terminal 2 và chạy:
+
+```powershell
+cd contracts
+npm run archive:watch
+```
+
+Giữ watcher chạy trong terminal riêng. Chỉ bắt đầu backend sau khi export ban đầu hoàn tất.
+
+#### Dừng demo và giữ dữ liệu cho lần sau
+
+1. Trước khi dừng, chờ mọi giao dịch MetaMask hoàn tất và đồng bộ xong trong giao diện. Nếu giao diện báo lỗi sau khi MetaMask báo giao dịch đã xác nhận, không bấm gửi lại; giữ Hardhat chạy và xử lý đồng bộ trước khi tắt.
+2. Dừng backend bằng `Ctrl+C` (và dừng frontend nếu muốn). Database PostgreSQL là độc lập với Hardhat; không xóa Docker volume và không dùng `docker compose down -v`.
+3. Nếu `archive:watch` đang chạy, nhấn `Ctrl+C` trong terminal watcher và chờ `Final archive sync complete.` để ghi block cuối.
+4. Giữ Hardhat node chạy. Từ terminal `contracts/`, chạy `npm run archive:export` để bắt kịp mọi block còn thiếu và xác nhận dòng `Archive complete through block N`. Nếu watcher vừa dừng, export lại vẫn an toàn; lệnh sẽ không ghi trùng block đã archive.
+5. Chỉ sau khi export hoàn tất mới nhấn `Ctrl+C` trong terminal Hardhat node. Không cần dừng/xóa database để lưu blockchain.
+
+Trước khi tắt node, archive phải tới block mới nhất của node. Có thể xem số block trong terminal node và số `archivedThrough` trong `contracts/chain-archive/manifest.json`. Nếu watcher không chạy, phải tự chạy `npm run archive:export` trước mỗi lần tắt node.
+
+Sau khi node bị tắt hoặc reset, khởi động lại theo thứ tự sau. Không chạy backend trong lúc restore:
+
+```powershell
+cd contracts
+npm run node
+```
+
+Mở terminal thứ hai; chạy restore trước khi watcher:
+
+```powershell
+cd contracts
+npm run archive:restore
+npm run archive:watch
+```
+
+Chỉ chạy backend/frontend sau khi restore báo thành công. Lệnh restore chỉ chấp nhận node mới ở block 0, xác minh chain, genesis, Hardhat/EDR version, account, transaction hash, receipt, event và contract deployment; metadata deployment local sẽ được khôi phục nếu thiếu. Nếu restore lỗi giữa chừng, không dùng node dở dang; khởi động lại một node mới rồi chạy restore lại. Không deploy contract mới trong quá trình này.
+
+Archive watcher dò block mỗi 500 ms. Nếu máy tắt đúng lúc một block mới được mine nhưng chưa kịp ghi vào archive, block đó có thể chưa được khôi phục. Replay giữ transaction hash và trạng thái contract khi dữ liệu giao dịch gốc cho phép; block hash có thể khác. Dùng đúng Hardhat 2.29.2 và giữ nguyên thư mục archive để genesis/deployment hiện tại tiếp tục khớp.
 
 API tạo/sửa một hồ sơ tự đăng ký phiên bản hash. Nếu chain lỗi, hồ sơ PostgreSQL vẫn được lưu và response báo trạng thái chưa ghi; vào trang **Xác minh** để thử lại hoặc đồng bộ metadata. Upload ảnh chấp nhận JPEG/PNG/WebP tối đa 10 MB; tài liệu chấp nhận PDF tối đa 20 MB. Tệp lưu trong `backend/uploads/`, không được commit vào Git.
 
