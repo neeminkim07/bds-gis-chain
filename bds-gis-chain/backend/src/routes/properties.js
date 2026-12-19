@@ -10,6 +10,9 @@ const blockchainUpgrade = require('../blockchainUpgrade');
 
 const router = express.Router();
 const TYPES = ['house', 'apartment', 'land', 'commercial'];
+const LISTING_STATUSES = ['open', 'closed', 'sold', 'all'];
+const DOCUMENT_STATUSES = ['Chưa cung cấp', 'Đã tiếp nhận', 'Cần bổ sung'];
+const OWNERSHIP_SCOPES = ['posted', 'purchased'];
 
 function badRequest(message) {
   const error = new Error(message);
@@ -92,12 +95,12 @@ const FIELDS = `id,code,owner_name,address,area,type,price,image_path,doc_path,c
   document_status,listing_status,description,ST_AsGeoJSON(location)::json AS location, ST_AsGeoJSON(boundary)::json AS boundary`;
 
 function serializeProperty(row, req) {
-  const { doc_path: documentPath, created_by: createdBy, current_owner_id: currentOwnerId, has_inquired: hasInquired, listing_account: listingAccount, ...publicFields } = row;
+  const { doc_path: documentPath, created_by: createdBy, current_owner_id: currentOwnerId, has_inquired: hasInquired, is_purchased: isPurchased, transfer_summary: transferSummary, listing_account: listingAccount, ...publicFields } = row;
   return {
     ...publicFields,
     ...(listingAccount ? { listing_account: listingAccount } : {}),
     ...(req.user ? { doc_path: documentPath, created_by: createdBy } : {}),
-    ...(req.user ? { has_inquired: Boolean(hasInquired), can_inquire: row.listing_status === 'open' && currentOwnerId !== req.user.sub } : {}),
+    ...(req.user ? { has_inquired: Boolean(hasInquired), is_purchased: Boolean(isPurchased), ...(transferSummary ? { transfer_summary: transferSummary } : {}), can_inquire: row.listing_status === 'open' && currentOwnerId !== req.user.sub } : {}),
     can_edit: Boolean(req.user && (req.user.role === 'Admin' || currentOwnerId === req.user.sub)),
   };
 }
@@ -110,22 +113,90 @@ router.get('/', asyncRoute(async (req, res) => {
   const priceMin = number(req.query.price_min, 'price_min', { min: 0 });
   const priceMax = number(req.query.price_max, 'price_max', { min: 0 });
   if (req.query.type && !TYPES.includes(req.query.type)) throw badRequest('type không hợp lệ');
+  if (req.query.listing_status && !LISTING_STATUSES.includes(req.query.listing_status)) throw badRequest('listing_status không hợp lệ');
+  if (req.query.document_status && !DOCUMENT_STATUSES.includes(req.query.document_status)) throw badRequest('document_status không hợp lệ');
+  if (req.query.ownership && !OWNERSHIP_SCOPES.includes(req.query.ownership)) throw badRequest('ownership không hợp lệ');
   if ((areaMin != null && areaMax != null && areaMin > areaMax) || (priceMin != null && priceMax != null && priceMin > priceMax)) throw badRequest('Giá trị min không được lớn hơn max');
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   const search = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
+  const ownerQuery = typeof req.query.owner_name === 'string' ? req.query.owner_name.trim().slice(0, 100) : '';
+  const ownerSearch = ownerQuery ? `%${ownerQuery.replace(/[\\%_]/g, '\\$&')}%` : null;
   const region = typeof req.query.region === 'string' ? req.query.region.trim().slice(0, 80) : null;
-  const mine = req.query.mine === '1' ? (req.user?.sub || -1) : null;
-  const params = [req.query.type || null, areaMin, areaMax, priceMin, priceMax, search, limit, (page - 1) * limit, region, mine, req.user?.sub || null];
+  const ownership = req.query.ownership || null;
+  const mine = !ownership && req.query.mine === '1' ? (req.user?.sub || -1) : null;
+  const actorId = req.user?.sub || -1;
+  const listingStatus = req.query.listing_status || null;
+  const documentStatus = req.query.document_status || null;
+  const params = [
+    req.query.type || null,
+    areaMin,
+    areaMax,
+    priceMin,
+    priceMax,
+    search,
+    limit,
+    (page - 1) * limit,
+    region,
+    mine,
+    req.user?.sub || null,
+    listingStatus,
+    documentStatus,
+    ownerSearch,
+    ownership,
+    actorId,
+  ];
   const { rows } = await pool.query(`SELECT ${FIELDS},
       ($11::int IS NOT NULL AND EXISTS (SELECT 1 FROM property_inquiries pi WHERE pi.property_id=properties.id AND pi.interested_user_id=$11 AND pi.status='pending')) AS has_inquired,
+      ($11::int IS NOT NULL AND (
+        EXISTS (SELECT 1 FROM property_transfers pt WHERE pt.property_id=properties.id AND pt.buyer_user_id=$11 AND pt.status='completed')
+        OR (current_owner_id=$11 AND created_by IS DISTINCT FROM $11)
+      )) AS is_purchased,
+      CASE WHEN $11::int IS NULL THEN NULL ELSE (
+        SELECT jsonb_build_object(
+          'seller_username', seller_u.username,
+          'buyer_username', buyer_u.username,
+          'completed_at', pt.completed_at
+        )
+        FROM property_transfers pt
+        LEFT JOIN users seller_u ON seller_u.id = pt.seller_user_id
+        LEFT JOIN users buyer_u ON buyer_u.id = pt.buyer_user_id
+        WHERE pt.property_id = properties.id AND pt.status = 'completed'
+          AND (pt.buyer_user_id = $11 OR pt.seller_user_id = $11)
+        ORDER BY pt.completed_at DESC, pt.id DESC
+        LIMIT 1
+      ) END AS transfer_summary,
       COUNT(*) OVER()::int AS total_count FROM properties
-    WHERE deleted_at IS NULL AND (listing_status <> 'sold' OR ($10::int IS NOT NULL AND current_owner_id=$10))
+    WHERE deleted_at IS NULL
+      AND (
+        ($12::text = 'all')
+        OR ($12::text IS NOT NULL AND listing_status = $12)
+        OR ($12::text IS NULL AND (listing_status <> 'sold' OR $10::int IS NOT NULL OR $15::text IS NOT NULL))
+      )
       AND ($1::text IS NULL OR type=$1) AND ($2::numeric IS NULL OR area >= $2) AND ($3::numeric IS NULL OR area <= $3)
       AND ($4::numeric IS NULL OR price >= $4) AND ($5::numeric IS NULL OR price <= $5)
-      AND ($6::text IS NULL OR code ILIKE $6 ESCAPE '\\' OR address ILIKE $6 ESCAPE '\\')
+      AND ($6::text IS NULL OR code ILIKE $6 ESCAPE '\\' OR address ILIKE $6 ESCAPE '\\' OR owner_name ILIKE $6 ESCAPE '\\')
       AND ($9::text IS NULL OR EXISTS (SELECT 1 FROM reference_features rf JOIN reference_layers rl ON rl.id=rf.layer_id AND rl.layer_type='study_area'
         WHERE ST_Covers(rf.geom,properties.location) AND (rf.properties->>'code'=$9 OR rf.properties->>'name'=$9 OR rf.properties->>'region_code'=$9 OR rf.properties->>'region_name'=$9)))
       AND ($10::int IS NULL OR current_owner_id=$10)
+      AND ($13::text IS NULL OR COALESCE(document_status, 'Chưa cung cấp') = $13)
+      AND ($14::text IS NULL OR owner_name ILIKE $14 ESCAPE '\\')
+      AND (
+        $15::text IS NULL
+        OR ($15::text = 'posted' AND (
+          created_by = $16
+          OR (current_owner_id = $16 AND NOT EXISTS (
+            SELECT 1 FROM property_transfers pt
+            WHERE pt.property_id = properties.id AND pt.buyer_user_id = $16 AND pt.status = 'completed'
+          ))
+        ))
+        OR ($15::text = 'purchased' AND (
+          EXISTS (
+            SELECT 1 FROM property_transfers pt
+            WHERE pt.property_id = properties.id AND pt.buyer_user_id = $16 AND pt.status = 'completed'
+          )
+          OR (current_owner_id = $16 AND created_by IS DISTINCT FROM $16)
+        ))
+      )
     ORDER BY updated_at DESC,id LIMIT $7 OFFSET $8`, params);
   const total = rows[0]?.total_count || 0;
   res.json({ ok: true, data: rows.map(({ total_count, ...row }) => serializeProperty(row, req)), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });

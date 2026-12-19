@@ -28,6 +28,13 @@ const mapInfoTopics = {
   contact: { icon: '✉', title: 'Liên hệ', eyebrow: 'HỖ TRỢ NGƯỜI DÙNG', intro: 'Nếu cần hỗ trợ về tài khoản hoặc dữ liệu trên bản đồ, vui lòng liên hệ quản trị viên hệ thống.', points: ['Khi gửi yêu cầu, hãy nêu mã hồ sơ hoặc tên tài khoản liên quan để quản trị viên tra cứu nhanh.', 'Không gửi mật khẩu hoặc thông tin đăng nhập trong nội dung hỗ trợ.', 'Thông tin email hoặc số điện thoại hỗ trợ công khai chưa được cấu hình trên hệ thống này.'] },
 };
 
+function listingStatusLabel(properties) {
+  if (properties.is_purchased && properties.listing_status === 'sold') return 'Đã mua';
+  if (properties.listing_status === 'open') return 'Mở bán';
+  if (properties.listing_status === 'sold') return 'Đã bán';
+  return 'Không bán';
+}
+
 function makePopup(properties) {
   const root = document.createElement('div');
   root.className = 'gis-popup';
@@ -35,6 +42,8 @@ function makePopup(properties) {
   title.textContent = properties.code || 'Hồ sơ bất động sản';
   root.append(title);
   const fields = [
+    ['Trạng thái', listingStatusLabel(properties)],
+    ['Giấy tờ', properties.document_status || 'Chưa cung cấp'],
     ['Địa chỉ', properties.address || 'Chưa cập nhật'],
     ['Chủ hồ sơ', properties.owner_name || 'Chưa cập nhật'],
     ['Loại hình', typeLabels[properties.type] || properties.type || 'Chưa cập nhật'],
@@ -104,6 +113,20 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   const [authMode, setAuthMode] = useState(initialAuthMode);
   const [infoTopic, setInfoTopic] = useState('');
   const [type, setType] = useState('all');
+  const [listingFilter, setListingFilter] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('ownership') === 'purchased') return 'purchased';
+    if (params.get('ownership') === 'posted') return 'posted';
+    if (params.get('listing_status') === 'sold') return 'sold';
+    return 'default';
+  });
+  const [documentFilter, setDocumentFilter] = useState('');
+  const [areaMin, setAreaMin] = useState('');
+  const [areaMax, setAreaMax] = useState('');
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  const [ownerFilter, setOwnerFilter] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAuthToken()));
   const [query, setQuery] = useState('');
   const [addressSearch, setAddressSearch] = useState('');
   const [searchingAddress, setSearchingAddress] = useState(false);
@@ -125,6 +148,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   const [intersectsMode, setIntersectsMode] = useState(false);
   const [analysisCenter, setAnalysisCenter] = useState(null);
   const analysisModeRef = useRef(analysisMode);
+  const analysisCenterRef = useRef(analysisCenter);
   const intersectsModeRef = useRef(intersectsMode);
   const [intersectsPoints, setIntersectsPoints] = useState([]);
   const [intersectsPolygon, setIntersectsPolygon] = useState(null);
@@ -149,7 +173,12 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   }
 
   useEffect(() => {
-    const refreshForAccount = () => setReloadKey((key) => key + 1);
+    const refreshForAccount = () => {
+      const signedIn = Boolean(getAuthToken());
+      setIsAuthenticated(signedIn);
+      if (!signedIn) setListingFilter((current) => (current === 'purchased' || current === 'posted' ? 'default' : current));
+      setReloadKey((key) => key + 1);
+    };
     window.addEventListener(AUTH_CHANGED_EVENT, refreshForAccount);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, refreshForAccount);
   }, []);
@@ -166,6 +195,8 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
         do {
           const params = new URLSearchParams({ page: String(page), limit: '100' });
           if (region) params.set('region', region);
+          if (listingFilter === 'purchased' || listingFilter === 'posted') params.set('ownership', listingFilter);
+          else if (listingFilter !== 'default') params.set('listing_status', listingFilter);
           const body = await gisApi(`/api/properties?${params}`, controller.signal);
           all.push(...(Array.isArray(body.data) ? body.data : []));
           pages = Number(body.pagination?.pages) || 1;
@@ -184,7 +215,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
       }
     })();
     return () => controller.abort();
-  }, [reloadKey, region]);
+  }, [reloadKey, region, listingFilter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -215,15 +246,49 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
     .filter((property) => property.geometry)
     .map(({ geometry, ...property }) => ({ type: 'Feature', geometry, properties: property })), [properties]);
 
-  const filtered = useMemo(() => features.filter((feature) => {
-    const p = feature.properties;
-    const matchesType = type === 'all' || p.type === type;
-    const searchable = `${p.code} ${p.address} ${p.owner_name}`.toLocaleLowerCase('vi');
-    const matchesSpatial = analysisCenter && radiusKm
-      ? radiusMatches === null || radiusMatches.has(p.code)
-      : intersectsPolygon ? intersectsMatches === null || intersectsMatches.has(p.code) : true;
-    return matchesType && matchesSpatial && searchable.includes(query.trim().toLocaleLowerCase('vi'));
-  }), [features, type, query, analysisCenter, radiusKm, radiusMatches, intersectsPolygon, intersectsMatches]);
+  const filtered = useMemo(() => {
+    const minAreaVal = areaMin !== '' && Number.isFinite(Number(areaMin)) ? Number(areaMin) : null;
+    const maxAreaVal = areaMax !== '' && Number.isFinite(Number(areaMax)) ? Number(areaMax) : null;
+    const minPriceVal = priceMin !== '' && Number.isFinite(Number(priceMin)) ? Number(priceMin) * 1_000_000_000 : null;
+    const maxPriceVal = priceMax !== '' && Number.isFinite(Number(priceMax)) ? Number(priceMax) * 1_000_000_000 : null;
+    const ownerTerm = normalizeSearchText(ownerFilter);
+    return features.filter((feature) => {
+      const p = feature.properties;
+      const matchesType = type === 'all' || p.type === type;
+      const matchesDocument = !documentFilter || (p.document_status || 'Chưa cung cấp') === documentFilter;
+      const matchesArea = (minAreaVal === null || p.area >= minAreaVal) && (maxAreaVal === null || p.area <= maxAreaVal);
+      const matchesPrice = (minPriceVal === null || p.price >= minPriceVal) && (maxPriceVal === null || p.price <= maxPriceVal);
+      const matchesOwner = !ownerTerm || normalizeSearchText(p.owner_name).includes(ownerTerm);
+      const searchable = `${p.code} ${p.address} ${p.owner_name}`.toLocaleLowerCase('vi');
+      const matchesSpatial = analysisCenter && radiusKm
+        ? radiusMatches === null || radiusMatches.has(p.code)
+        : intersectsPolygon ? intersectsMatches === null || intersectsMatches.has(p.code) : true;
+      return matchesType && matchesDocument && matchesArea && matchesPrice && matchesOwner && matchesSpatial && searchable.includes(query.trim().toLocaleLowerCase('vi'));
+    });
+  }, [features, type, documentFilter, areaMin, areaMax, priceMin, priceMax, ownerFilter, query, analysisCenter, radiusKm, radiusMatches, intersectsPolygon, intersectsMatches]);
+
+  const activeFilterCount = [
+    type !== 'all',
+    listingFilter !== 'default',
+    documentFilter !== '',
+    areaMin !== '',
+    areaMax !== '',
+    priceMin !== '',
+    priceMax !== '',
+    ownerFilter.trim() !== '',
+  ].filter(Boolean).length;
+
+  function resetMapFilters() {
+    setType('all');
+    setListingFilter('default');
+    setDocumentFilter('');
+    setAreaMin('');
+    setAreaMax('');
+    setPriceMin('');
+    setPriceMax('');
+    setOwnerFilter('');
+    setSelectedCode('');
+  }
   const selectedFeature = features.find((feature) => feature.properties.code === selectedCode);
 
   useEffect(() => {
@@ -410,11 +475,20 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
     map.on('click', (event) => {
       if (analysisModeRef.current) {
         setAnalysisCenter(event.latlng);
+        setRadiusKm((current) => current ?? 1);
         setAnalysisMode(false);
       }
       if (intersectsModeRef.current) {
         setIntersectsPoints((points) => [...points, [event.latlng.lat, event.latlng.lng]]);
         setIntersectsPolygon(null);
+      }
+    });
+    map.on('contextmenu', (event) => {
+      if (analysisCenterRef.current && !intersectsModeRef.current) {
+        L.DomEvent.preventDefault(event);
+        setAnalysisCenter(event.latlng);
+        setRadiusKm((current) => current ?? 1);
+        setAnalysisMode(false);
       }
     });
 
@@ -431,6 +505,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
   }, []);
 
   useEffect(() => { analysisModeRef.current = analysisMode; }, [analysisMode]);
+  useEffect(() => { analysisCenterRef.current = analysisCenter; }, [analysisCenter]);
   useEffect(() => { intersectsModeRef.current = intersectsMode; }, [intersectsMode]);
 
   useEffect(() => {
@@ -438,8 +513,33 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
     if (!group) return;
     group.clearLayers();
     if (analysisCenter) {
-      if (radiusKm) L.circle(analysisCenter, { radius: Number(radiusKm) * 1000, color: '#087151', weight: 3, dashArray: '8 5', fillColor: '#42a878', fillOpacity: 0.09 }).addTo(group);
-      L.circleMarker(analysisCenter, { radius: 7, color: '#ffffff', weight: 3, fillColor: '#087151', fillOpacity: 1 }).bindTooltip('Tâm tìm kiếm').addTo(group);
+      const circle = radiusKm
+        ? L.circle(analysisCenter, {
+          radius: Number(radiusKm) * 1000,
+          color: '#087151',
+          weight: 3,
+          dashArray: '8 5',
+          fillColor: '#42a878',
+          fillOpacity: 0.09,
+          interactive: false,
+        }).addTo(group)
+        : null;
+      const centerHandle = L.marker(analysisCenter, {
+        draggable: true,
+        zIndexOffset: 900,
+        icon: L.divIcon({
+          className: 'map-radius-center-handle',
+          html: '<span title="Kéo để dời tâm tìm kiếm"></span>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
+      }).bindTooltip('Kéo để dời tâm · Chuột phải để đặt nhanh', { direction: 'top', offset: [0, -12] }).addTo(group);
+      centerHandle.on('drag', (event) => {
+        if (circle) circle.setLatLng(event.target.getLatLng());
+      });
+      centerHandle.on('dragend', (event) => {
+        setAnalysisCenter(event.target.getLatLng());
+      });
     }
     if (intersectsPoints.length >= 2) {
       const line = [...intersectsPoints, ...(intersectsPoints.length >= 3 ? [intersectsPoints[0]] : [])];
@@ -518,11 +618,12 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
       const polygon = L.geoJSON(feature, {
         bubblingMouseEvents: false,
         style: {
-          color: active ? '#facc15' : '#111827',
+          color: active ? '#facc15' : p.listing_status === 'sold' ? '#475569' : '#111827',
           weight: active ? 5 : 3,
           opacity: 1,
+          dashArray: p.listing_status === 'sold' ? '5 4' : undefined,
           fillColor: color,
-          fillOpacity: active ? 0.68 : 0.5,
+          fillOpacity: active ? 0.68 : p.listing_status === 'sold' ? 0.34 : 0.5,
         },
         onEachFeature: (_item, layer) => {
           layer.bindPopup(popup);
@@ -711,6 +812,14 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
     }
   }
 
+  function moveRadiusCenterToMapCenter() {
+    const center = mapRef.current?.getCenter();
+    if (!center) return;
+    setAnalysisCenter(center);
+    setRadiusKm((current) => current ?? 1);
+    setAnalysisMode(false);
+  }
+
   function clearRadiusSearch() {
     setAnalysisMode(false);
     setAnalysisCenter(null);
@@ -766,10 +875,29 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
         onSelectProperty={selectPropertySuggestion}
         onSelectPlace={selectPlaceSuggestion}
         onSearchFocus={() => setAddressSearchOpen(true)}
+        onCloseSuggestions={() => setAddressSearchOpen(false)}
         onSearchKeyDown={(event) => { if (event.key === 'Escape') setAddressSearchOpen(false); }}
         type={type}
         typeLabels={typeLabels}
         onTypeChange={setType}
+        listingFilter={listingFilter}
+        onListingFilterChange={(value) => { setListingFilter(value); setSelectedCode(''); }}
+        documentFilter={documentFilter}
+        onDocumentFilterChange={(value) => { setDocumentFilter(value); setSelectedCode(''); }}
+        areaMin={areaMin}
+        areaMax={areaMax}
+        onAreaMinChange={(value) => { setAreaMin(value); setSelectedCode(''); }}
+        onAreaMaxChange={(value) => { setAreaMax(value); setSelectedCode(''); }}
+        priceMin={priceMin}
+        priceMax={priceMax}
+        onPriceMinChange={(value) => { setPriceMin(value); setSelectedCode(''); }}
+        onPriceMaxChange={(value) => { setPriceMax(value); setSelectedCode(''); }}
+        ownerFilter={ownerFilter}
+        onOwnerFilterChange={(value) => { setOwnerFilter(value); setSelectedCode(''); }}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={resetMapFilters}
+        isAuthenticated={isAuthenticated}
+        resultCount={filtered.length}
         radiusKm={radiusKm}
         onRadiusChange={updateRadius}
         analysisCenter={analysisCenter}
@@ -784,8 +912,8 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
         onRegister={() => setAuthMode('register')}
       />
       {addressError && <div className="map-search-error" role="status">{addressError}<button onClick={() => setAddressError('')} aria-label="Đóng">×</button></div>}
-      {analysisMode && <div className="map-radius-hint" role="status"><span><strong>{analysisCenter ? 'Chọn tâm mới' : 'Chọn tâm tìm kiếm'}</strong><small>Bấm một điểm trên bản đồ để đặt tâm vòng tròn.</small></span><button type="button" onClick={() => setAnalysisMode(false)} aria-label="Hủy chọn tâm">Hủy</button></div>}
-      {analysisCenter && !analysisMode && <div className="map-radius-status" role="status"><i />{radiusKm ? <><strong>{distanceFormat.format(radiusKm)} km</strong><span>· {radiusLoading ? 'Đang tìm hồ sơ…' : radiusError || `${radiusMatches?.size || 0} hồ sơ trong vùng`}</span></> : <span>Đã chọn tâm · Chọn bán kính để tìm</span>}</div>}
+      {analysisMode && <div className="map-radius-hint" role="status"><span><strong>{analysisCenter ? 'Chọn tâm mới' : 'Chọn tâm tìm kiếm'}</strong><small>Bấm một điểm trên bản đồ để đặt tâm, sau đó có thể kéo chấm xanh hoặc chuột phải để dời.</small></span><button type="button" onClick={() => setAnalysisMode(false)} aria-label="Hủy chọn tâm">Hủy</button></div>}
+      {analysisCenter && !analysisMode && <div className="map-radius-status" role="status"><i />{radiusKm ? <><strong>{distanceFormat.format(radiusKm)} km</strong><span>· {radiusLoading ? 'Đang tìm hồ sơ…' : radiusError || `${filtered.length} hồ sơ khớp (${radiusMatches?.size || 0} trong vùng)`}</span></> : <span>Đã chọn tâm · Chọn bán kính để tìm</span>}<span className="map-radius-tip">Kéo chấm xanh hoặc chuột phải</span><button type="button" className="map-radius-recenter" onClick={moveRadiusCenterToMapCenter} title="Đưa tâm vào chính giữa màn hình hiện tại">Đặt ở giữa</button></div>}
       {apiError && <div className="map-search-error" role="status">{apiError}<a href="/login">Đăng nhập</a><button type="button" onClick={() => setReloadKey((key) => key + 1)}>Thử lại</button></div>}
 
         <section className="gis-workbench grid gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
@@ -839,7 +967,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
             <div className="detail-panel-heading"><div><p className="text-[9px] font-semibold uppercase tracking-[.12em] text-slate-500">Chi tiết hồ sơ</p><h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedFeature.properties.code}</h2></div><button type="button" onClick={() => setSelectedCode('')} aria-label="Đóng chi tiết" className="grid h-7 w-7 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-100">×</button></div>
             <div className="detail-panel-content">
               <div className="property-photo-frame">{selectedImages.length ? <><img src={selectedImages[activeImageIndex]?.url} alt={`Ảnh ${activeImageIndex + 1} của hồ sơ ${selectedFeature.properties.code}`} onError={(event) => event.currentTarget.remove()} />{selectedImages.length > 1 && <><button type="button" className="property-photo-arrow previous" aria-label="Ảnh trước" onClick={() => setActiveImageIndex((index) => (index - 1 + selectedImages.length) % selectedImages.length)}>‹</button><button type="button" className="property-photo-arrow next" aria-label="Ảnh tiếp theo" onClick={() => setActiveImageIndex((index) => (index + 1) % selectedImages.length)}>›</button><span className="property-photo-count">{activeImageIndex + 1} / {selectedImages.length}</span></>}</> : <div className="property-photo-empty"><span>▧</span><small>Chưa có ảnh bất động sản</small></div>}</div>
-              <div className="mb-2 flex flex-wrap gap-1.5"><span className={`inline-flex rounded-full border px-2 py-1 text-[9px] font-medium ${selectedFeature.properties.listing_status === 'open' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : selectedFeature.properties.listing_status === 'sold' ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>{selectedFeature.properties.listing_status === 'open' ? 'Mở bán' : selectedFeature.properties.listing_status === 'sold' ? 'Đã bán' : 'Không bán'}</span><span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span></div>
+              <div className="mb-2 flex flex-wrap gap-1.5"><span className={`inline-flex rounded-full border px-2 py-1 text-[9px] font-medium ${selectedFeature.properties.is_purchased && selectedFeature.properties.listing_status === 'sold' ? 'border-indigo-200 bg-indigo-50 text-indigo-800' : selectedFeature.properties.listing_status === 'open' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : selectedFeature.properties.listing_status === 'sold' ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>{listingStatusLabel(selectedFeature.properties)}</span>{selectedFeature.properties.is_purchased && selectedFeature.properties.listing_status !== 'sold' && <span className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2 py-1 text-[9px] font-medium text-indigo-800">Đã mua</span>}<span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-medium text-emerald-800">{selectedFeature.properties.document_status || 'Chưa cung cấp giấy tờ'}</span></div>
               <div className="detail-field"><small>Số thửa / Mã hồ sơ</small><strong>{selectedFeature.properties.code}</strong></div>
               <div className="detail-field"><small>Địa chỉ</small><strong>{selectedFeature.properties.address || 'Chưa cập nhật'}</strong></div>
               <div className="grid grid-cols-2 gap-x-3">
@@ -856,7 +984,7 @@ function ArcGISMapPage({ initialAuthMode, initialProperty }) {
             {selectedFeature.properties.listing_status === 'open' && !getAuthToken() && <button type="button" className="detail-action" onClick={() => setAuthMode('login')}>Đăng nhập để yêu cầu mua</button>}
             {selectedFeature.properties.listing_status === 'open' && getAuthToken() && selectedFeature.properties.can_inquire && <button type="button" className="detail-action" disabled={inquirySending} onClick={sendInquiry}>{inquirySending ? 'Đang xử lý yêu cầu…' : selectedFeature.properties.has_inquired ? 'Đã gửi yêu cầu mua' : 'Yêu cầu mua'}</button>}
             {selectedFeature.properties.listing_status === 'open' && getAuthToken() && !selectedFeature.properties.can_inquire && <div className="detail-action secondary" aria-disabled="true">Bạn là người đăng hồ sơ này</div>}
-            {selectedFeature.properties.listing_status !== 'open' && <div className="detail-action secondary" aria-disabled="true">Hồ sơ hiện không mở bán</div>}
+            {selectedFeature.properties.listing_status !== 'open' && <div className="detail-action secondary" aria-disabled="true">{selectedFeature.properties.is_purchased ? 'Bạn đang sở hữu hồ sơ này (đã mua)' : selectedFeature.properties.listing_status === 'sold' ? 'Hồ sơ đã hoàn tất giao dịch' : 'Hồ sơ hiện không mở bán'}</div>}
             {inquiryError && <p className="px-4 pb-2 text-xs text-rose-700" role="alert">{inquiryError}</p>}
             {inquiryNotice && <p className="px-4 pb-2 text-xs text-emerald-700" role="status">{inquiryNotice}</p>}
             <a className="detail-action" href={`/properties/${encodeURIComponent(selectedFeature.properties.code)}`}>Mở hồ sơ đầy đủ <span aria-hidden="true">›</span></a>
