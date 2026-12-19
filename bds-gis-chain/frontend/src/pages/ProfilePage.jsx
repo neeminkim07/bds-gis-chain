@@ -132,8 +132,30 @@ export default function ProfilePage() {
       const configResponse = await fetch('/api/auth/wallet/config', { headers: { Authorization: `Bearer ${token}` } });
       const configBody = await configResponse.json().catch(() => ({}));
       if (!configResponse.ok) throw new Error(configBody?.error?.message || 'Không đọc được cấu hình mạng blockchain.');
-      const chainId = await window.ethereum.request({ method: 'eth_chainId' });
-      if (BigInt(chainId) !== BigInt(configBody.data?.chainId || 31337)) throw new Error(`MetaMask cần kết nối Hardhat local (Chain ID ${configBody.data?.chainId || 31337}).`);
+      const targetChainId = Number(configBody.data?.chainId || 31337);
+      const targetChainHex = `0x${targetChainId.toString(16)}`;
+      let chainId = await window.ethereum.request({ method: 'eth_chainId' });
+      if (BigInt(chainId) !== BigInt(targetChainId)) {
+        try {
+          await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: targetChainHex }] });
+        } catch (switchError) {
+          if (switchError?.code === 4902) {
+            await window.ethereum.request({
+              method: 'wallet_addEthereumChain',
+              params: [{
+                chainId: targetChainHex,
+                chainName: 'Hardhat Local',
+                rpcUrls: ['http://127.0.0.1:8545'],
+                nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+              }],
+            });
+          } else {
+            throw switchError;
+          }
+        }
+        chainId = await window.ethereum.request({ method: 'eth_chainId' });
+      }
+      if (BigInt(chainId) !== BigInt(targetChainId)) throw new Error(`MetaMask cần kết nối Hardhat local (Chain ID ${targetChainId}).`);
       const [address] = await window.ethereum.request({ method: 'eth_requestAccounts' });
       if (!address) throw new Error('Bạn chưa chọn tài khoản MetaMask.');
       const challengeResponse = await fetch('/api/auth/wallet/challenge', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });

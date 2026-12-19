@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { getAuthToken } from '../lib/authSession.js';
+import { getAuthToken, getCachedUser } from '../lib/authSession.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
 const typeIcons = { house: '⌂', apartment: '▦', land: '◇', commercial: '⌂' };
@@ -156,11 +156,17 @@ function MapPointPicker({ point, focusPoint, focusFeature, highlightRoad, onChan
   return <div className="listing-map-picker" ref={node} aria-label="Chọn vị trí bất động sản trên bản đồ" />;
 }
 
+function normalizeDocumentStatus(value) {
+  if (documentStatuses.includes(value)) return value;
+  if (value === 'verified') return 'Đã tiếp nhận';
+  return documentStatuses[0];
+}
+
 function PropertyEditor({ property, onClose, onSaved }) {
   const [form, setForm] = useState(() => property ? {
     code: property.code || '', address: property.address || '', type: property.type || 'house',
     area: property.area ?? '', price: property.price ?? '', owner_name: property.owner_name || '',
-    document_status: property.document_status || documentStatuses[0], listing_status: property.listing_status || 'closed', description: property.description || '',
+    document_status: normalizeDocumentStatus(property.document_status), listing_status: property.listing_status || 'closed', description: property.description || '',
     location: property.location?.type === 'Point' ? property.location : null, images: [], document: null,
   } : emptyForm());
   const [step, setStep] = useState(1);
@@ -445,13 +451,17 @@ function PropertyEditor({ property, onClose, onSaved }) {
 
 export default function MyPropertiesPage() {
   const token = getAuthToken();
+  const currentUser = getCachedUser();
+  const [ownershipScope, setOwnershipScope] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'purchased' ? 'purchased' : 'posted'));
   const [properties, setProperties] = useState([]);
+  const [tabCounts, setTabCounts] = useState({ posted: null, purchased: null });
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
   const [editor, setEditor] = useState(null);
@@ -462,7 +472,7 @@ export default function MyPropertiesPage() {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  useEffect(() => { setPage(1); }, [debouncedQuery, typeFilter]);
+  useEffect(() => { setPage(1); }, [debouncedQuery, typeFilter, statusFilter, ownershipScope]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -470,21 +480,35 @@ export default function MyPropertiesPage() {
     setLoading(true);
     setError('');
     (async () => {
-      const params = new URLSearchParams({ mine: '1', page: String(page), limit: '20' });
+      const params = new URLSearchParams({ ownership: ownershipScope, page: String(page), limit: '20' });
       if (debouncedQuery) params.set('q', debouncedQuery);
       if (typeFilter !== 'all') params.set('type', typeFilter);
-      const response = await apiRequest(`/api/properties?${params.toString()}`, { signal: controller.signal });
+      if (ownershipScope === 'posted' && statusFilter !== 'all') params.set('listing_status', statusFilter);
+      const otherScope = ownershipScope === 'posted' ? 'purchased' : 'posted';
+      const [response, otherResponse] = await Promise.all([
+        apiRequest(`/api/properties?${params.toString()}`, { signal: controller.signal }),
+        apiRequest(`/api/properties?ownership=${otherScope}&limit=1`, { signal: controller.signal }).catch(() => null),
+      ]);
       if (controller.signal.aborted) return;
       const result = response.pagination || { page, limit: 20, total: 0, pages: 0 };
       const lastPage = Math.max(1, Number(result.pages) || 0);
       if (page > lastPage) { setPage(lastPage); return; }
       setProperties(Array.isArray(response.data) ? response.data : []);
       setPagination(result);
+      if (!debouncedQuery && typeFilter === 'all' && (ownershipScope !== 'posted' || statusFilter === 'all')) {
+        setTabCounts((prev) => ({
+          ...prev,
+          [ownershipScope]: Number(result.total) || 0,
+          ...(otherResponse?.pagination ? { [otherScope]: Number(otherResponse.pagination.total) || 0 } : {}),
+        }));
+      } else if (otherResponse?.pagination) {
+        setTabCounts((prev) => ({ ...prev, [otherScope]: Number(otherResponse.pagination.total) || 0 }));
+      }
     })()
       .catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message || 'Không tải được danh sách hồ sơ.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [token, reloadKey, page, debouncedQuery, typeFilter]);
+  }, [token, reloadKey, page, debouncedQuery, typeFilter, statusFilter, ownershipScope]);
 
   async function archive(property) {
     if (!window.confirm(`Lưu trữ hồ sơ ${property.code}? Hồ sơ sẽ được ẩn khỏi bản đồ công khai.`)) return;
@@ -498,21 +522,52 @@ export default function MyPropertiesPage() {
     } catch (archiveError) { setError(archiveError.message || 'Chưa lưu trữ được hồ sơ.'); }
   }
 
+  function switchScope(nextScope) {
+    setOwnershipScope(nextScope);
+    setStatusFilter('all');
+    const url = new URL(window.location.href);
+    if (nextScope === 'purchased') url.searchParams.set('tab', 'purchased');
+    else url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url.toString());
+  }
+
   if (!token) return <main className="my-properties-page"><section className="listing-access-card"><span>⌂</span><h1>Hồ sơ của tôi</h1><p>Đăng nhập để xem, đăng mới và quản lý các bất động sản của bạn.</p><a href="/login">Đăng nhập</a><a href="/" className="listing-access-back">Quay lại bản đồ</a></section></main>;
+
+  const hasActiveFilters = Boolean(debouncedQuery || typeFilter !== 'all' || (ownershipScope === 'posted' && statusFilter !== 'all'));
 
   return <main className="my-properties-page"><div className="my-properties-shell">
     <a className="my-properties-back" href="/">← <span>Quay lại bản đồ</span></a>
-    <header className="my-properties-heading"><div><span className="listing-kicker">KHÔNG GIAN CỦA BẠN</span><h1>Hồ sơ của tôi</h1><p>Quản lý các bất động sản bạn đã đăng — thông tin, vị trí và tài liệu ở cùng một nơi.</p></div><button type="button" className="listing-primary-button listing-create-button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property: null }); }}><span>＋</span> Đăng bất động sản</button></header>
+    <header className="my-properties-heading"><div><span className="listing-kicker">KHÔNG GIAN CỦA BẠN</span><h1>Hồ sơ của tôi</h1><p>Phân tách rõ bất động sản bạn đăng lên để bán và bất động sản bạn đã nhận chuyển nhượng (đã mua).</p></div><button type="button" className="listing-primary-button listing-create-button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property: null }); }}><span>＋</span> Đăng bất động sản</button></header>
+
+    <nav className="listing-scope-tabs" role="tablist" aria-label="Phân loại hồ sơ bất động sản">
+      <button type="button" role="tab" aria-selected={ownershipScope === 'posted'} className={ownershipScope === 'posted' ? 'is-active' : ''} onClick={() => switchScope('posted')}>
+        <span>Bất động sản đăng bán</span>
+        {tabCounts.posted !== null && <b>{tabCounts.posted}</b>}
+      </button>
+      <button type="button" role="tab" aria-selected={ownershipScope === 'purchased'} className={ownershipScope === 'purchased' ? 'is-active' : ''} onClick={() => switchScope('purchased')}>
+        <span>Bất động sản đã mua</span>
+        {tabCounts.purchased !== null && <b>{tabCounts.purchased}</b>}
+      </button>
+    </nav>
 
     {notice && <div className="listing-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button></div>}
     {error && <div className="listing-error" role="alert"><span>{error}</span><div><button type="button" onClick={() => { setError(''); setReloadKey((key) => key + 1); }}>Thử tải lại</button><button type="button" onClick={() => setError('')}>Đóng</button></div></div>}
     <section className="listing-library">
-      <div className="listing-library-heading"><div><span className="listing-kicker">DANH SÁCH CỦA BẠN</span><h2>Bất động sản đã đăng <span>{pagination.total}</span></h2><p>Hiển thị tối đa 20 hồ sơ mỗi trang.</p></div><div className="listing-list-controls"><label className="listing-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo mã hoặc địa chỉ" aria-label="Tìm hồ sơ" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Xóa tìm kiếm">×</button>}</label><select aria-label="Lọc theo loại bất động sản" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></div>
-      {loading ? <div className="listing-loading"><span className="listing-spinner" />Đang tải hồ sơ của bạn…</div> : properties.length ? <div className="listing-cards">{properties.map((property) => <article className="listing-property-card" key={property.id}>
-        <div className={`listing-property-symbol ${property.type || 'house'}`}>{typeIcons[property.type] || '⌂'}</div>
-        <div className="listing-property-main"><div className="listing-property-title"><div><span className="listing-property-code">{property.code}</span><span className={`listing-document-badge ${property.listing_status === 'open' ? 'received' : property.listing_status === 'sold' ? 'sold' : ''}`}>{property.listing_status === 'open' ? 'Mở bán' : property.listing_status === 'sold' ? 'Đã bán' : 'Không bán'}</span><span className={`listing-document-badge ${property.document_status === 'Đã tiếp nhận' ? 'received' : property.document_status === 'Cần bổ sung' ? 'needed' : ''}`}>{property.document_status || 'Chưa cung cấp'}</span></div><span className="listing-property-type">{typeLabels[property.type] || property.type}</span></div><h3>{property.address}</h3><div className="listing-property-meta"><span>{Number(property.area) ? `${areaFormat.format(property.area)} m²` : 'Chưa rõ diện tích'}</span><i /> <span>{displayPrice(property.price)}</span><i /> <span>{property.location ? 'Có ghim bản đồ' : property.boundary ? 'Có ranh giới' : 'Chưa đặt vị trí'}</span></div>{property.description && <p className="listing-property-description">{property.description}</p>}</div>
-        <div className="listing-property-actions"><a href={`/?property=${encodeURIComponent(property.code)}`} className="listing-map-link">⌖ <span>Xem trên bản đồ</span></a><button type="button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property }); }}>Chỉnh sửa</button><button type="button" className="listing-archive-button" onClick={() => archive(property)} aria-label={`Lưu trữ hồ sơ ${property.code}`} title="Lưu trữ hồ sơ">⋯</button></div>
-      </article>)}</div> : <div className="listing-empty"><div className="listing-empty-art"><span>⌂</span><i /><i /><i /></div><h3>{pagination.total ? 'Không tìm thấy hồ sơ phù hợp' : 'Bắt đầu với bất động sản đầu tiên'}</h3><p>{pagination.total ? 'Thử đổi từ khóa hoặc loại hình đang lọc.' : 'Thêm thông tin và ghim vị trí trên bản đồ để hồ sơ xuất hiện trong không gian GIS.'}</p>{pagination.total ? <button type="button" onClick={() => { setQuery(''); setTypeFilter('all'); }}>Xóa bộ lọc</button> : <button type="button" className="listing-primary-button" onClick={() => { setEditor({ key: Date.now(), property: null }); }}>＋ Đăng bất động sản đầu tiên</button>}</div>}
+      <div className="listing-library-heading"><div><span className="listing-kicker">{ownershipScope === 'purchased' ? 'ĐÃ NHẬN CHUYỂN NHƯỢNG' : 'HỒ SƠ BẠN ĐĂNG'}</span><h2>{ownershipScope === 'purchased' ? 'Hồ sơ BĐS đã mua' : 'Hồ sơ đăng lên để bán'} <span>{pagination.total}</span></h2><p>{ownershipScope === 'purchased' ? 'Các bất động sản bạn đã hoàn tất nhận chuyển nhượng qua Blockchain.' : 'Quản lý trạng thái mở bán, không bán và theo dõi các hồ sơ bạn đã bán.'}</p></div><div className="listing-list-controls"><label className="listing-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo mã, địa chỉ, chủ hồ sơ" aria-label="Tìm hồ sơ" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Xóa tìm kiếm">×</button>}</label><select aria-label="Lọc theo loại bất động sản" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">Tất cả loại hình</option>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{ownershipScope === 'posted' && <select aria-label="Lọc theo trạng thái rao bán" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="open">Mở bán</option><option value="closed">Không bán</option><option value="sold">Đã bán</option></select>}</div></div>
+      {loading ? <div className="listing-loading"><span className="listing-spinner" />Đang tải hồ sơ của bạn…</div> : properties.length ? <div className="listing-cards">{properties.map((property) => {
+        const isPurchasedView = ownershipScope === 'purchased';
+        const isSoldByMe = !isPurchasedView && property.listing_status === 'sold' && currentUser && property.current_owner_id !== currentUser.id;
+        const mapHref = isPurchasedView
+          ? `/?property=${encodeURIComponent(property.code)}&ownership=purchased`
+          : isSoldByMe
+            ? `/?property=${encodeURIComponent(property.code)}&listing_status=sold`
+            : `/?property=${encodeURIComponent(property.code)}`;
+        return <article className="listing-property-card" key={property.id}>
+          <div className={`listing-property-symbol ${property.type || 'house'}`}>{typeIcons[property.type] || '⌂'}</div>
+          <div className="listing-property-main"><div className="listing-property-title"><div><span className="listing-property-code">{property.code}</span>{isPurchasedView ? <><span className="listing-document-badge purchased">Đã mua</span>{property.listing_status === 'open' && <span className="listing-document-badge received">Đang mở bán lại</span>}{property.listing_status === 'closed' && <span className="listing-document-badge">Không bán</span>}</> : <span className={`listing-document-badge ${property.listing_status === 'open' ? 'received' : property.listing_status === 'sold' ? 'sold' : ''}`}>{property.listing_status === 'open' ? 'Mở bán' : property.listing_status === 'sold' ? 'Đã bán' : 'Không bán'}</span>}<span className={`listing-document-badge ${property.document_status === 'Đã tiếp nhận' ? 'received' : property.document_status === 'Cần bổ sung' ? 'needed' : ''}`}>{property.document_status || 'Chưa cung cấp'}</span></div><span className="listing-property-type">{typeLabels[property.type] || property.type}</span></div><h3>{property.address}</h3><div className="listing-property-meta"><span>{Number(property.area) ? `${areaFormat.format(property.area)} m²` : 'Chưa rõ diện tích'}</span><i /> <span>{displayPrice(property.price)}</span><i /> <span>{property.location ? 'Có ghim bản đồ' : property.boundary ? 'Có ranh giới' : 'Chưa đặt vị trí'}</span>{isPurchasedView && property.transfer_summary?.seller_username && <><i /><span>Mua từ: <strong>{property.transfer_summary.seller_username}</strong></span></>}{isSoldByMe && property.transfer_summary?.buyer_username && <><i /><span>Đã bán cho: <strong>{property.transfer_summary.buyer_username}</strong></span></>}</div>{property.description && <p className="listing-property-description">{property.description}</p>}</div>
+          <div className="listing-property-actions"><a href={mapHref} className="listing-map-link">⌖ <span>Xem trên bản đồ</span></a>{isSoldByMe ? <a href={`/properties/${encodeURIComponent(property.code)}`} className="listing-map-link">Chi tiết →</a> : <><button type="button" onClick={() => { setNotice(''); setEditor({ key: Date.now(), property }); }}>Chỉnh sửa</button><button type="button" className="listing-archive-button" onClick={() => archive(property)} aria-label={`Lưu trữ hồ sơ ${property.code}`} title="Lưu trữ hồ sơ">⋯</button></>}</div>
+        </article>;
+      })}</div> : <div className="listing-empty"><div className="listing-empty-art"><span>⌂</span><i /><i /><i /></div><h3>{hasActiveFilters ? 'Không tìm thấy hồ sơ phù hợp' : ownershipScope === 'purchased' ? 'Chưa có bất động sản đã mua' : 'Bắt đầu với bất động sản đầu tiên'}</h3><p>{hasActiveFilters ? 'Thử đổi từ khóa, loại hình hoặc trạng thái đang lọc.' : ownershipScope === 'purchased' ? 'Các bất động sản bạn xác nhận mua và nhận chuyển giao qua MetaMask sẽ hiển thị tại đây.' : 'Thêm thông tin và ghim vị trí trên bản đồ để hồ sơ xuất hiện trong không gian GIS.'}</p>{hasActiveFilters ? <button type="button" onClick={() => { setQuery(''); setTypeFilter('all'); setStatusFilter('all'); }}>Xóa bộ lọc</button> : ownershipScope === 'purchased' ? <a href="/" className="listing-primary-button">Khám phá bản đồ</a> : <button type="button" className="listing-primary-button" onClick={() => { setEditor({ key: Date.now(), property: null }); }}>＋ Đăng bất động sản đầu tiên</button>}</div>}
       {!loading && pagination.pages > 1 && <nav className="listing-pagination" aria-label="Phân trang hồ sơ"><button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>← Trước</button><span>Trang <strong>{page}</strong> / {pagination.pages}</span><button type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)}>Tiếp →</button></nav>}
     </section>
     <footer className="my-properties-footer"><span>GIS·CHAIN</span><p>Hồ sơ của bạn được lưu cùng vị trí để dễ dàng tìm lại trên bản đồ.</p><a href="/">Mở bản đồ <b>→</b></a></footer>
