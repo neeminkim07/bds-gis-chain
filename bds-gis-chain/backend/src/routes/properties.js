@@ -425,7 +425,7 @@ router.put('/:id', requireAuth, requirePropertyWrite, asyncRoute(async (req, res
     const failures = validation.checks.filter((check) => check.status === 'fail');
     if (failures.length) throw Object.assign(new Error(failures.map((check) => check.message).join(' ')), { status: 400, code: 'BOUNDARY_VALIDATION_FAILED' });
   }
-  const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=COALESCE($5,area),type=$6,price=$7,description=$9,document_status=$10,listing_status=$14,
+  const { rows } = await pool.query(`UPDATE properties SET code=$2,owner_name=$3,address=$4,area=CASE WHEN $8::jsonb IS NOT NULL THEN ROUND(ST_Area(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)::geography)::numeric,2) ELSE COALESCE($5,area) END,type=$6,price=$7,description=$9,document_status=$10,listing_status=$14,
     boundary=CASE WHEN $8::jsonb IS NULL THEN boundary ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3))::geometry(MultiPolygon,4326) END,
     location=CASE WHEN $8::jsonb IS NOT NULL THEN ST_PointOnSurface(ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($8::text),4326)),3)))::geometry(Point,4326)
       WHEN $11::jsonb IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON($11::text),4326)::geometry(Point,4326) ELSE location END,

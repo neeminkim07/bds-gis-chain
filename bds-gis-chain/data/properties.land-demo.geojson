@@ -1,0 +1,4717 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8534869,
+              21.0344039
+            ],
+            [
+              105.8537059,
+              21.0343869
+            ],
+            [
+              105.8537019,
+              21.0343249
+            ],
+            [
+              105.8536999,
+              21.0343089
+            ],
+            [
+              105.8536939,
+              21.0342979
+            ],
+            [
+              105.8536779,
+              21.0343009
+            ],
+            [
+              105.8536779,
+              21.0343179
+            ],
+            [
+              105.8534789,
+              21.0343449
+            ],
+            [
+              105.8534869,
+              21.0344039
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-001",
+        "address": "87 Mã Mây, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 172.3,
+        "type": "land",
+        "price": 7753357089,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/323366879",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/323366879"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8411233,
+              21.0216011
+            ],
+            [
+              105.8411223,
+              21.0215474
+            ],
+            [
+              105.841337,
+              21.0215441
+            ],
+            [
+              105.841338,
+              21.0215976
+            ],
+            [
+              105.8411233,
+              21.0216011
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-002",
+        "address": "124 Đường Lê Duẩn, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 132.49,
+        "type": "land",
+        "price": 6624573664,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1214358089",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1214358089"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.857296,
+              21.0197919
+            ],
+            [
+              105.8572448,
+              21.0196519
+            ],
+            [
+              105.8573813,
+              21.0196086
+            ],
+            [
+              105.857405,
+              21.0196723
+            ],
+            [
+              105.8574326,
+              21.0197483
+            ],
+            [
+              105.857296,
+              21.0197919
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-003",
+        "address": "18 Phố Trần Hưng Đạo, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 245.68,
+        "type": "land",
+        "price": 13512149189,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/864177604",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/864177604"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.844709,
+              21.0304966
+            ],
+            [
+              105.8447062,
+              21.0304829
+            ],
+            [
+              105.8446982,
+              21.0304435
+            ],
+            [
+              105.8446902,
+              21.0304042
+            ],
+            [
+              105.8446881,
+              21.0303937
+            ],
+            [
+              105.8446748,
+              21.0303961
+            ],
+            [
+              105.8446711,
+              21.0303778
+            ],
+            [
+              105.8446542,
+              21.0303808
+            ],
+            [
+              105.8446519,
+              21.0303696
+            ],
+            [
+              105.8446277,
+              21.0303739
+            ],
+            [
+              105.8446022,
+              21.0303784
+            ],
+            [
+              105.8446079,
+              21.0304064
+            ],
+            [
+              105.8445748,
+              21.0304123
+            ],
+            [
+              105.8445783,
+              21.0304295
+            ],
+            [
+              105.8445427,
+              21.0304358
+            ],
+            [
+              105.8445577,
+              21.0305093
+            ],
+            [
+              105.8445919,
+              21.0305032
+            ],
+            [
+              105.844595,
+              21.0305186
+            ],
+            [
+              105.8446283,
+              21.0305127
+            ],
+            [
+              105.8446317,
+              21.0305296
+            ],
+            [
+              105.8446339,
+              21.0305406
+            ],
+            [
+              105.8446662,
+              21.0305349
+            ],
+            [
+              105.844685,
+              21.0305315
+            ],
+            [
+              105.8446827,
+              21.0305203
+            ],
+            [
+              105.8446995,
+              21.0305173
+            ],
+            [
+              105.8446958,
+              21.0304989
+            ],
+            [
+              105.844709,
+              21.0304966
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-004",
+        "address": "26 Phố Phùng Hưng, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 214.11,
+        "type": "land",
+        "price": 12846438601,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1303493660",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1303493660"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8469429,
+              21.0394841
+            ],
+            [
+              105.8469377,
+              21.0394286
+            ],
+            [
+              105.8468146,
+              21.0394485
+            ],
+            [
+              105.8468245,
+              21.0394958
+            ],
+            [
+              105.8469429,
+              21.0394841
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-005",
+        "address": "3 Phố Phùng Hưng, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 72.8,
+        "type": "land",
+        "price": 4731984567,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1255860813",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1255860813"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8494431,
+              21.0222857
+            ],
+            [
+              105.8494949,
+              21.0222418
+            ],
+            [
+              105.8495615,
+              21.0223105
+            ],
+            [
+              105.8495091,
+              21.0223542
+            ],
+            [
+              105.8494431,
+              21.0222857
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-006",
+        "address": "87D Phố Thợ Nhuộm, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 74.56,
+        "type": "land",
+        "price": 5219148126,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/863793808",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/863793808"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8565838,
+              21.0263267
+            ],
+            [
+              105.856601,
+              21.0262768
+            ],
+            [
+              105.856804,
+              21.0263378
+            ],
+            [
+              105.8567867,
+              21.0263877
+            ],
+            [
+              105.8565838,
+              21.0263267
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-007",
+        "address": "16 Phố Lê Phụng Hiểu, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 128.67,
+        "type": "land",
+        "price": 5146712004,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1233838169",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1233838169"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8483361,
+              21.034259
+            ],
+            [
+              105.8483317,
+              21.0342181
+            ],
+            [
+              105.8480925,
+              21.0342488
+            ],
+            [
+              105.8481012,
+              21.0342906
+            ],
+            [
+              105.8483361,
+              21.034259
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-008",
+        "address": "91 Phố Thuốc Bắc, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 115.16,
+        "type": "land",
+        "price": 5182052861,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1507957135",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1507957135"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8517595,
+              21.0385451
+            ],
+            [
+              105.8517137,
+              21.0385972
+            ],
+            [
+              105.851559,
+              21.0385043
+            ],
+            [
+              105.8515818,
+              21.0384733
+            ],
+            [
+              105.8516021,
+              21.0384427
+            ],
+            [
+              105.8517595,
+              21.0385451
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-009",
+        "address": "32 Đường Trần Nhật Duật, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 151.66,
+        "type": "land",
+        "price": 7582759248,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1511124621",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1511124621"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8423751,
+              21.0254329
+            ],
+            [
+              105.8424081,
+              21.0255404
+            ],
+            [
+              105.8425533,
+              21.0255001
+            ],
+            [
+              105.8425169,
+              21.02539
+            ],
+            [
+              105.8423751,
+              21.0254329
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-010",
+        "address": "87 Phố Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 196.31,
+        "type": "land",
+        "price": 10796916957,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1107888856",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1107888856"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8365121,
+              21.0319385
+            ],
+            [
+              105.8366463,
+              21.0319147
+            ],
+            [
+              105.8366531,
+              21.0319513
+            ],
+            [
+              105.8366617,
+              21.0319971
+            ],
+            [
+              105.8366849,
+              21.0319927
+            ],
+            [
+              105.8366932,
+              21.0320365
+            ],
+            [
+              105.8366376,
+              21.0320458
+            ],
+            [
+              105.8365353,
+              21.0320627
+            ],
+            [
+              105.8365121,
+              21.0319385
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-011",
+        "address": "15 Phố Chu Văn An, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 211.49,
+        "type": "land",
+        "price": 12689602737,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/565803537",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/565803537"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.813859,
+              21.0346494
+            ],
+            [
+              105.813839,
+              21.0346005
+            ],
+            [
+              105.8139652,
+              21.0345582
+            ],
+            [
+              105.8139852,
+              21.0346091
+            ],
+            [
+              105.813859,
+              21.0346494
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-012",
+        "address": "38 Phố Liễu Giai, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 81.98,
+        "type": "land",
+        "price": 5328749809,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1015725827",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1015725827"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8403909,
+              21.0497258
+            ],
+            [
+              105.8403192,
+              21.0496599
+            ],
+            [
+              105.8403368,
+              21.0496439
+            ],
+            [
+              105.8403449,
+              21.0496517
+            ],
+            [
+              105.8403634,
+              21.0496347
+            ],
+            [
+              105.8404714,
+              21.0497373
+            ],
+            [
+              105.8404385,
+              21.0497696
+            ],
+            [
+              105.8404276,
+              21.0497596
+            ],
+            [
+              105.8403909,
+              21.0497258
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-013",
+        "address": "2 Đường Yên Phụ, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 84.57,
+        "type": "land",
+        "price": 5920036009,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1496794880",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1496794880"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8492124,
+              21.0406454
+            ],
+            [
+              105.8492717,
+              21.0406599
+            ],
+            [
+              105.849273,
+              21.0406606
+            ],
+            [
+              105.8493002,
+              21.040577
+            ],
+            [
+              105.8492798,
+              21.0405716
+            ],
+            [
+              105.8492254,
+              21.0406054
+            ],
+            [
+              105.8492124,
+              21.0406454
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-014",
+        "address": "18 Phố Hàng Đậu, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 52.15,
+        "type": "land",
+        "price": 2085986501,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1497809388",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497809388"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8365596,
+              21.0414237
+            ],
+            [
+              105.8365334,
+              21.041277
+            ],
+            [
+              105.8364025,
+              21.0412973
+            ],
+            [
+              105.836422,
+              21.0414064
+            ],
+            [
+              105.8364686,
+              21.0413992
+            ],
+            [
+              105.8364753,
+              21.0414368
+            ],
+            [
+              105.8365596,
+              21.0414237
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-015",
+        "address": "73 Phố Phan Đình Phùng, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 206.4,
+        "type": "land",
+        "price": 9288025952,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/697161718",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/697161718"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8286984,
+              21.0362783
+            ],
+            [
+              105.8286931,
+              21.0362439
+            ],
+            [
+              105.8288439,
+              21.036227
+            ],
+            [
+              105.8288446,
+              21.0362608
+            ],
+            [
+              105.8286984,
+              21.0362783
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-016",
+        "address": "36 Ngách 51 Ngõ 158 Phố Ngọc Hà, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 58.87,
+        "type": "land",
+        "price": 2943573268,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1497177691",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497177691"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8428378,
+              21.0438433
+            ],
+            [
+              105.8428245,
+              21.0437783
+            ],
+            [
+              105.8427042,
+              21.0437994
+            ],
+            [
+              105.8427173,
+              21.0438647
+            ],
+            [
+              105.8428378,
+              21.0438433
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-017",
+        "address": "60 Phố Cửa Bắc, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 93.5,
+        "type": "land",
+        "price": 5142354851,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1232317516",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1232317516"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8423522,
+              21.0297519
+            ],
+            [
+              105.8424159,
+              21.0296898
+            ],
+            [
+              105.842337,
+              21.0296192
+            ],
+            [
+              105.8422733,
+              21.0296813
+            ],
+            [
+              105.8423522,
+              21.0297519
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-018",
+        "address": "14 Đường Điện Biên Phủ, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 108.15,
+        "type": "land",
+        "price": 6488975248,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1232317522",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1232317522"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8320282,
+              21.0332125
+            ],
+            [
+              105.832067,
+              21.0332109
+            ],
+            [
+              105.8320664,
+              21.0331995
+            ],
+            [
+              105.8320651,
+              21.0331732
+            ],
+            [
+              105.8320637,
+              21.0331444
+            ],
+            [
+              105.8320594,
+              21.0330531
+            ],
+            [
+              105.8320204,
+              21.0330544
+            ],
+            [
+              105.8320248,
+              21.0331404
+            ],
+            [
+              105.8320282,
+              21.0332125
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-019",
+        "address": "34B Phố Sơn Tây, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 70.59,
+        "type": "land",
+        "price": 4588582642,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1301707657",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1301707657"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8446265,
+              21.0399353
+            ],
+            [
+              105.8446874,
+              21.0399216
+            ],
+            [
+              105.8447312,
+              21.0400647
+            ],
+            [
+              105.844666,
+              21.0400764
+            ],
+            [
+              105.8446265,
+              21.0399353
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-020",
+        "address": "25A Phố Phan Đình Phùng, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 109.19,
+        "type": "land",
+        "price": 7643627012,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1497768375",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497768375"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.831944,
+              21.0161378
+            ],
+            [
+              105.8318489,
+              21.016046
+            ],
+            [
+              105.8319393,
+              21.0159644
+            ],
+            [
+              105.8320344,
+              21.0160562
+            ],
+            [
+              105.831944,
+              21.0161378
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-021",
+        "address": "213 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 184.84,
+        "type": "land",
+        "price": 7393562410,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/840249313",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/840249313"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8369659,
+              21.0298732
+            ],
+            [
+              105.8369421,
+              21.0298097
+            ],
+            [
+              105.8370515,
+              21.0297739
+            ],
+            [
+              105.8370754,
+              21.0298374
+            ],
+            [
+              105.8369659,
+              21.0298732
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-022",
+        "address": "5 Phố Văn Miếu, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 89.82,
+        "type": "land",
+        "price": 4041697931,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/943525424",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/943525424"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8196914,
+              21.0129104
+            ],
+            [
+              105.8197487,
+              21.0129742
+            ],
+            [
+              105.8197771,
+              21.0130047
+            ],
+            [
+              105.8198371,
+              21.0129559
+            ],
+            [
+              105.8197507,
+              21.0128626
+            ],
+            [
+              105.8196914,
+              21.0129104
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-023",
+        "address": "129 Phố Thái Hà, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 112.61,
+        "type": "land",
+        "price": 5630571087,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1085065493",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1085065493"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8329651,
+              21.0088917
+            ],
+            [
+              105.8329101,
+              21.0088453
+            ],
+            [
+              105.8328158,
+              21.0089428
+            ],
+            [
+              105.8328709,
+              21.0089892
+            ],
+            [
+              105.8329651,
+              21.0088917
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-024",
+        "address": "8 Ngõ 4 Đặng Văn Ngữ, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 112.12,
+        "type": "land",
+        "price": 6166603542,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/897165905",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/897165905"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8288836,
+              21.0183305
+            ],
+            [
+              105.8288538,
+              21.0182951
+            ],
+            [
+              105.8289283,
+              21.0182405
+            ],
+            [
+              105.828958,
+              21.0182759
+            ],
+            [
+              105.8288836,
+              21.0183305
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-025",
+        "address": "22 Phố Đông Các, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 49.03,
+        "type": "land",
+        "price": 2941853140,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1210089644",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1210089644"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8322924,
+              21.0126914
+            ],
+            [
+              105.83238,
+              21.0127681
+            ],
+            [
+              105.8324214,
+              21.0127282
+            ],
+            [
+              105.8323789,
+              21.0126638
+            ],
+            [
+              105.8323476,
+              21.0126333
+            ],
+            [
+              105.8322924,
+              21.0126914
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-026",
+        "address": "214 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 97.36,
+        "type": "land",
+        "price": 6328171736,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/904135115",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/904135115"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8342369,
+              21.014736
+            ],
+            [
+              105.8342574,
+              21.0147161
+            ],
+            [
+              105.8342179,
+              21.0146688
+            ],
+            [
+              105.8341939,
+              21.0146397
+            ],
+            [
+              105.8341425,
+              21.0145791
+            ],
+            [
+              105.8341197,
+              21.0145982
+            ],
+            [
+              105.8342369,
+              21.014736
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-027",
+        "address": "364 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 60.66,
+        "type": "land",
+        "price": 4246104051,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1219690239",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219690239"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.836044,
+              21.0275593
+            ],
+            [
+              105.8361818,
+              21.0274944
+            ],
+            [
+              105.8361588,
+              21.0274518
+            ],
+            [
+              105.8360209,
+              21.0275166
+            ],
+            [
+              105.836044,
+              21.0275593
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-028",
+        "address": "63 Phố Văn Miếu, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 84.87,
+        "type": "land",
+        "price": 3394804067,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/944839020",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/944839020"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8317557,
+              21.0144313
+            ],
+            [
+              105.8316143,
+              21.0143052
+            ],
+            [
+              105.83161,
+              21.0143005
+            ],
+            [
+              105.8316415,
+              21.0142699
+            ],
+            [
+              105.8317887,
+              21.0144009
+            ],
+            [
+              105.8317557,
+              21.0144313
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-029",
+        "address": "179 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 100.71,
+        "type": "land",
+        "price": 4531849901,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1217136739",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1217136739"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8313873,
+              21.0176186
+            ],
+            [
+              105.831416,
+              21.0175888
+            ],
+            [
+              105.8312855,
+              21.0174738
+            ],
+            [
+              105.8312564,
+              21.0175016
+            ],
+            [
+              105.8313562,
+              21.0175914
+            ],
+            [
+              105.8313873,
+              21.0176186
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-030",
+        "address": "157 Đường Đê La Thành, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 82.36,
+        "type": "land",
+        "price": 4118076921,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1218063975",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1218063975"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8532003,
+              21.0227763
+            ],
+            [
+              105.8531578,
+              21.0226469
+            ],
+            [
+              105.8532618,
+              21.0226171
+            ],
+            [
+              105.8533044,
+              21.0227466
+            ],
+            [
+              105.8532003,
+              21.0227763
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-031",
+        "address": "26 Phố Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 169.6,
+        "type": "land",
+        "price": 9327739180,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/863234964",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/863234964"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8560837,
+              21.0292024
+            ],
+            [
+              105.856094,
+              21.0290725
+            ],
+            [
+              105.8562006,
+              21.0290799
+            ],
+            [
+              105.8561903,
+              21.0292098
+            ],
+            [
+              105.8560837,
+              21.0292024
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-032",
+        "address": "8 Phố Trần Nguyên Hãn, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 160.25,
+        "type": "land",
+        "price": 9614856331,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1087731724",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1087731724"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8473319,
+              21.0369521
+            ],
+            [
+              105.8473688,
+              21.0369528
+            ],
+            [
+              105.84737,
+              21.0368979
+            ],
+            [
+              105.8473784,
+              21.036642
+            ],
+            [
+              105.8473421,
+              21.0366369
+            ],
+            [
+              105.8473349,
+              21.0367798
+            ],
+            [
+              105.8473357,
+              21.0368155
+            ],
+            [
+              105.8473342,
+              21.036847
+            ],
+            [
+              105.8473335,
+              21.0368779
+            ],
+            [
+              105.8473327,
+              21.0369139
+            ],
+            [
+              105.8473319,
+              21.0369521
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-033",
+        "address": "72 Phố Hàng Mã, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 135.06,
+        "type": "land",
+        "price": 8778905240,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1508906751",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1508906751"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.855672,
+              21.0216687
+            ],
+            [
+              105.8555654,
+              21.0213479
+            ],
+            [
+              105.8556253,
+              21.0213305
+            ],
+            [
+              105.8556397,
+              21.0213738
+            ],
+            [
+              105.8557319,
+              21.0216514
+            ],
+            [
+              105.855672,
+              21.0216687
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-034",
+        "address": "19 Phố Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 242.52,
+        "type": "land",
+        "price": 16976439015,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1210768377",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1210768377"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8498191,
+              21.0397118
+            ],
+            [
+              105.8497275,
+              21.0396869
+            ],
+            [
+              105.8497139,
+              21.0397268
+            ],
+            [
+              105.849779,
+              21.0397459
+            ],
+            [
+              105.8498191,
+              21.0397118
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-035",
+        "address": "31A Phố Nguyễn Thiếp, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 40.16,
+        "type": "land",
+        "price": 1606397533,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1508984334",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1508984334"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8549708,
+              21.0252284
+            ],
+            [
+              105.8548847,
+              21.0252545
+            ],
+            [
+              105.854864,
+              21.0251933
+            ],
+            [
+              105.8549521,
+              21.0251673
+            ],
+            [
+              105.8549708,
+              21.0252284
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-036",
+        "address": "14 Phố Ngô Quyền, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 67.21,
+        "type": "land",
+        "price": 3024332382,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1233792164",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1233792164"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.849351,
+              21.0326569
+            ],
+            [
+              105.849414,
+              21.0325399
+            ],
+            [
+              105.849425,
+              21.0325129
+            ],
+            [
+              105.849403,
+              21.0324959
+            ],
+            [
+              105.849378,
+              21.0324889
+            ],
+            [
+              105.849299,
+              21.0326349
+            ],
+            [
+              105.849351,
+              21.0326569
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-037",
+        "address": "33 Phố Hàng Quạt, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 106.8,
+        "type": "land",
+        "price": 5339811603,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/671052704",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/671052704"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8519081,
+              21.033749
+            ],
+            [
+              105.8519281,
+              21.033878
+            ],
+            [
+              105.8519441,
+              21.033876
+            ],
+            [
+              105.8519731,
+              21.033838
+            ],
+            [
+              105.8519561,
+              21.033741
+            ],
+            [
+              105.8519081,
+              21.033749
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-038",
+        "address": "2 Phố Đinh Liệt, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 68.75,
+        "type": "land",
+        "price": 3781112704,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/746836225",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/746836225"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8563824,
+              21.0248156
+            ],
+            [
+              105.8564045,
+              21.0248847
+            ],
+            [
+              105.8564449,
+              21.0248734
+            ],
+            [
+              105.8564356,
+              21.0248448
+            ],
+            [
+              105.8563803,
+              21.0246712
+            ],
+            [
+              105.8563398,
+              21.0246825
+            ],
+            [
+              105.8563824,
+              21.0248156
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-039",
+        "address": "6 Phố Tràng Tiền, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 102.34,
+        "type": "land",
+        "price": 6140515315,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1234787083",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1234787083"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8497125,
+              21.0340328
+            ],
+            [
+              105.8496924,
+              21.0341824
+            ],
+            [
+              105.849717,
+              21.0341849
+            ],
+            [
+              105.849723,
+              21.0341632
+            ],
+            [
+              105.849742,
+              21.0340358
+            ],
+            [
+              105.8497125,
+              21.0340328
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-040",
+        "address": "20 Phố Hàng Bồ, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 49.23,
+        "type": "land",
+        "price": 3200215751,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1510767411",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1510767411"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.848693,
+              21.0355849
+            ],
+            [
+              105.84868,
+              21.0354329
+            ],
+            [
+              105.848617,
+              21.0354349
+            ],
+            [
+              105.848629,
+              21.0355109
+            ],
+            [
+              105.848632,
+              21.0355099
+            ],
+            [
+              105.84864,
+              21.0355509
+            ],
+            [
+              105.848648,
+              21.0355899
+            ],
+            [
+              105.848693,
+              21.0355849
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-041",
+        "address": "46 Phố Lãn Ông, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 97.75,
+        "type": "land",
+        "price": 6842792560,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1369887132",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1369887132"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8575229,
+              21.0256019
+            ],
+            [
+              105.8575644,
+              21.0254577
+            ],
+            [
+              105.8576286,
+              21.0254738
+            ],
+            [
+              105.857587,
+              21.025618
+            ],
+            [
+              105.8575229,
+              21.0256019
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-042",
+        "address": "6A Phố Lý Đạo Thành, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 114.17,
+        "type": "land",
+        "price": 4566634974,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1234787091",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1234787091"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8505992,
+              21.0229645
+            ],
+            [
+              105.8505828,
+              21.0229162
+            ],
+            [
+              105.8503771,
+              21.022978
+            ],
+            [
+              105.8503936,
+              21.0230261
+            ],
+            [
+              105.8505992,
+              21.0229645
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-043",
+        "address": "44 Phố Bà Triệu, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 125.77,
+        "type": "land",
+        "price": 5659577054,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/863793799",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/863793799"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8477231,
+              21.0377567
+            ],
+            [
+              105.8477022,
+              21.0377823
+            ],
+            [
+              105.8477939,
+              21.0378434
+            ],
+            [
+              105.8478133,
+              21.0378182
+            ],
+            [
+              105.8477231,
+              21.0377567
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-044",
+        "address": "14B Phố Hàng Lược, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 40.8,
+        "type": "land",
+        "price": 2040058735,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1507992481",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1507992481"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8507931,
+              21.0394489
+            ],
+            [
+              105.8508717,
+              21.039445
+            ],
+            [
+              105.850877,
+              21.0394199
+            ],
+            [
+              105.8508128,
+              21.0393865
+            ],
+            [
+              105.8507911,
+              21.0394226
+            ],
+            [
+              105.8507931,
+              21.0394489
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-045",
+        "address": "2 Phố Hàng Khoai, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 41.77,
+        "type": "land",
+        "price": 2297369116,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1508984288",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1508984288"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8477158,
+              21.0391601
+            ],
+            [
+              105.8477032,
+              21.0391285
+            ],
+            [
+              105.8480322,
+              21.0392291
+            ],
+            [
+              105.8480191,
+              21.0392604
+            ],
+            [
+              105.8477158,
+              21.0391601
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-046",
+        "address": "32 Phố Hàng Giấy, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 114.72,
+        "type": "land",
+        "price": 6882924828,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1256597889",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1256597889"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8489597,
+              21.0333735
+            ],
+            [
+              105.84895,
+              21.0334739
+            ],
+            [
+              105.8489077,
+              21.0338274
+            ],
+            [
+              105.8489428,
+              21.0338309
+            ],
+            [
+              105.8489794,
+              21.0334733
+            ],
+            [
+              105.8489887,
+              21.0333774
+            ],
+            [
+              105.8489597,
+              21.0333735
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-047",
+        "address": "59 Phố Hàng Bồ, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 165.79,
+        "type": "land",
+        "price": 10776197523,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1508645999",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1508645999"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8501299,
+              21.0218709
+            ],
+            [
+              105.8501081,
+              21.0217995
+            ],
+            [
+              105.8500822,
+              21.0217238
+            ],
+            [
+              105.8501496,
+              21.0216826
+            ],
+            [
+              105.8501686,
+              21.0216884
+            ],
+            [
+              105.8501848,
+              21.0216981
+            ],
+            [
+              105.8502295,
+              21.0218431
+            ],
+            [
+              105.8501686,
+              21.0218601
+            ],
+            [
+              105.8501299,
+              21.0218709
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-048",
+        "address": "58 Phố Bà Triệu, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 197.91,
+        "type": "land",
+        "price": 13853384504,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/863793794",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/863793794"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8467959,
+              21.0387117
+            ],
+            [
+              105.8468886,
+              21.0386987
+            ],
+            [
+              105.8468149,
+              21.0386382
+            ],
+            [
+              105.8466525,
+              21.0386712
+            ],
+            [
+              105.8466651,
+              21.0387317
+            ],
+            [
+              105.8467959,
+              21.0387117
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-049",
+        "address": "25 Phố Phùng Hưng, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 149.85,
+        "type": "land",
+        "price": 5993849112,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1255928098",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1255928098"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8482218,
+              21.034928
+            ],
+            [
+              105.8482301,
+              21.0349804
+            ],
+            [
+              105.848563,
+              21.0349174
+            ],
+            [
+              105.8485573,
+              21.0348676
+            ],
+            [
+              105.8482218,
+              21.034928
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-050",
+        "address": "53 Phố Thuốc Bắc, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 201.51,
+        "type": "land",
+        "price": 9068001124,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1507957224",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1507957224"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8477321,
+              21.0398587
+            ],
+            [
+              105.8477664,
+              21.0398674
+            ],
+            [
+              105.8477744,
+              21.0398482
+            ],
+            [
+              105.8477831,
+              21.0398272
+            ],
+            [
+              105.8474603,
+              21.0397265
+            ],
+            [
+              105.8474449,
+              21.03977
+            ],
+            [
+              105.8476096,
+              21.0398206
+            ],
+            [
+              105.8477321,
+              21.0398587
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-051",
+        "address": "2 Phố Hàng Giấy, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 176.14,
+        "type": "land",
+        "price": 8807178516,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1250177233",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1250177233"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.848119,
+              21.0337469
+            ],
+            [
+              105.8481479,
+              21.0334891
+            ],
+            [
+              105.848113,
+              21.0334961
+            ],
+            [
+              105.848086,
+              21.0337429
+            ],
+            [
+              105.848119,
+              21.0337469
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-052",
+        "address": "93 Phố Hàng Bồ, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 98.1,
+        "type": "land",
+        "price": 5395321222,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1508646081",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1508646081"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.849142,
+              21.0340889
+            ],
+            [
+              105.849167,
+              21.0339763
+            ],
+            [
+              105.8491277,
+              21.0339718
+            ],
+            [
+              105.8491007,
+              21.0341236
+            ],
+            [
+              105.8490767,
+              21.0341205
+            ],
+            [
+              105.8490362,
+              21.0344308
+            ],
+            [
+              105.8490737,
+              21.0344301
+            ],
+            [
+              105.84913,
+              21.0341529
+            ],
+            [
+              105.849142,
+              21.0340889
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-053",
+        "address": "48 Phố Hàng Bồ, Hoàn Kiếm, Hà Nội",
+        "district": "Hoàn Kiếm",
+        "area": 235.45,
+        "type": "land",
+        "price": 14126742067,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1507957177",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1507957177"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8389964,
+              21.0353792
+            ],
+            [
+              105.839032,
+              21.0353748
+            ],
+            [
+              105.8390133,
+              21.035243
+            ],
+            [
+              105.8388654,
+              21.0352611
+            ],
+            [
+              105.838884,
+              21.035393
+            ],
+            [
+              105.8389569,
+              21.035384
+            ],
+            [
+              105.8389602,
+              21.0354072
+            ],
+            [
+              105.8389997,
+              21.0354023
+            ],
+            [
+              105.8389964,
+              21.0353792
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-054",
+        "address": "26 Đường Hoàng Diệu, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 239.09,
+        "type": "land",
+        "price": 15540954405,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1218497909",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1218497909"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8471963,
+              21.0430901
+            ],
+            [
+              105.8471936,
+              21.043117
+            ],
+            [
+              105.8473155,
+              21.0431278
+            ],
+            [
+              105.8473485,
+              21.0431314
+            ],
+            [
+              105.8473545,
+              21.0431026
+            ],
+            [
+              105.8471963,
+              21.0430901
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-055",
+        "address": "1 Phố Hàng Than, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 50.37,
+        "type": "land",
+        "price": 3526113786,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1497250548",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497250548"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8413274,
+              21.0466517
+            ],
+            [
+              105.8412764,
+              21.0466354
+            ],
+            [
+              105.8413121,
+              21.0465122
+            ],
+            [
+              105.8413633,
+              21.0465265
+            ],
+            [
+              105.8413274,
+              21.0466517
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-056",
+        "address": "1 Phố Mạc Đĩnh Chi, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 79.34,
+        "type": "land",
+        "price": 3173551785,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1497495777",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497495777"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.83898,
+              21.0302072
+            ],
+            [
+              105.8391215,
+              21.0301653
+            ],
+            [
+              105.8390881,
+              21.0300672
+            ],
+            [
+              105.8389466,
+              21.0301092
+            ],
+            [
+              105.83898,
+              21.0302072
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-057",
+        "address": "23 Phố Cao Bá Quát, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 175.8,
+        "type": "land",
+        "price": 7911119812,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1118803175",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1118803175"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.839309,
+              21.0409392
+            ],
+            [
+              105.8392923,
+              21.0408517
+            ],
+            [
+              105.8394213,
+              21.0408303
+            ],
+            [
+              105.8394249,
+              21.0408497
+            ],
+            [
+              105.8394334,
+              21.0408483
+            ],
+            [
+              105.8394424,
+              21.0408958
+            ],
+            [
+              105.8394333,
+              21.0408973
+            ],
+            [
+              105.8394372,
+              21.0409179
+            ],
+            [
+              105.839309,
+              21.0409392
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-058",
+        "address": "51 Phố Phan Đình Phùng, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 138.5,
+        "type": "land",
+        "price": 6925146227,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1231599941",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1231599941"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8363226,
+              21.034289
+            ],
+            [
+              105.8363297,
+              21.0343245
+            ],
+            [
+              105.8363321,
+              21.0343377
+            ],
+            [
+              105.8365533,
+              21.0343022
+            ],
+            [
+              105.8365489,
+              21.034278
+            ],
+            [
+              105.8365444,
+              21.0342539
+            ],
+            [
+              105.8363226,
+              21.034289
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-059",
+        "address": "6 Phố Chu Văn An, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 127.34,
+        "type": "land",
+        "price": 7003709699,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1302350742",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1302350742"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8363301,
+              21.0437266
+            ],
+            [
+              105.8364646,
+              21.0436908
+            ],
+            [
+              105.8364488,
+              21.0436393
+            ],
+            [
+              105.8364136,
+              21.0436487
+            ],
+            [
+              105.8363954,
+              21.0435889
+            ],
+            [
+              105.8363296,
+              21.0436064
+            ],
+            [
+              105.8363423,
+              21.0436481
+            ],
+            [
+              105.836354,
+              21.0436449
+            ],
+            [
+              105.8363579,
+              21.0436578
+            ],
+            [
+              105.8363128,
+              21.0436699
+            ],
+            [
+              105.8363301,
+              21.0437266
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-060",
+        "address": "9 Đường Thanh Niên, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 135.41,
+        "type": "land",
+        "price": 8124541481,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1231599934",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1231599934"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8308435,
+              21.0372828
+            ],
+            [
+              105.8309206,
+              21.0372828
+            ],
+            [
+              105.8309206,
+              21.037249
+            ],
+            [
+              105.8309005,
+              21.037249
+            ],
+            [
+              105.8309005,
+              21.0371946
+            ],
+            [
+              105.8308435,
+              21.0371946
+            ],
+            [
+              105.8308435,
+              21.037249
+            ],
+            [
+              105.8308281,
+              21.037249
+            ],
+            [
+              105.8308281,
+              21.0372666
+            ],
+            [
+              105.8308435,
+              21.0372666
+            ],
+            [
+              105.8308435,
+              21.0372828
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-061",
+        "address": "110B Phố Ngọc Hà, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 68.8,
+        "type": "land",
+        "price": 4471717940,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1497170406",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497170406"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8339665,
+              21.0339834
+            ],
+            [
+              105.8339567,
+              21.0339333
+            ],
+            [
+              105.8339411,
+              21.033936
+            ],
+            [
+              105.8339333,
+              21.0338964
+            ],
+            [
+              105.8339446,
+              21.0338944
+            ],
+            [
+              105.8339361,
+              21.0338514
+            ],
+            [
+              105.8339801,
+              21.0338439
+            ],
+            [
+              105.8339822,
+              21.0338547
+            ],
+            [
+              105.8340641,
+              21.0338407
+            ],
+            [
+              105.8340775,
+              21.0339089
+            ],
+            [
+              105.8340579,
+              21.0339123
+            ],
+            [
+              105.8340685,
+              21.0339659
+            ],
+            [
+              105.8339665,
+              21.0339834
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-062",
+        "address": "23A Phố Lê Hồng Phong, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 178.37,
+        "type": "land",
+        "price": 12486078050,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1218337331",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1218337331"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8403591,
+              21.0426908
+            ],
+            [
+              105.8404256,
+              21.0426813
+            ],
+            [
+              105.8404069,
+              21.0425675
+            ],
+            [
+              105.8403404,
+              21.042577
+            ],
+            [
+              105.8403591,
+              21.0426908
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-063",
+        "address": "95B Phố Quán Thánh, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 89.13,
+        "type": "land",
+        "price": 3565364178,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1231599950",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1231599950"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8453965,
+              21.0430237
+            ],
+            [
+              105.8453644,
+              21.042931
+            ],
+            [
+              105.845298,
+              21.0429511
+            ],
+            [
+              105.8453008,
+              21.0429592
+            ],
+            [
+              105.8452185,
+              21.0429841
+            ],
+            [
+              105.8452434,
+              21.043056
+            ],
+            [
+              105.8453258,
+              21.0430311
+            ],
+            [
+              105.8453302,
+              21.0430438
+            ],
+            [
+              105.8453965,
+              21.0430237
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-064",
+        "address": "18 Phố Hàng Bún, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 153.51,
+        "type": "land",
+        "price": 6907838182,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1232317527",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1232317527"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8378322,
+              21.0332919
+            ],
+            [
+              105.8379723,
+              21.0332665
+            ],
+            [
+              105.8379783,
+              21.0332954
+            ],
+            [
+              105.8378382,
+              21.0333208
+            ],
+            [
+              105.8378322,
+              21.0332919
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-065",
+        "address": "1B Phố Lê Hồng Phong, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 48.35,
+        "type": "land",
+        "price": 2417587265,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1216036371",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1216036371"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8385655,
+              21.0316796
+            ],
+            [
+              105.8384936,
+              21.0316874
+            ],
+            [
+              105.8384963,
+              21.0317089
+            ],
+            [
+              105.8384243,
+              21.0317167
+            ],
+            [
+              105.8384344,
+              21.0317976
+            ],
+            [
+              105.8385783,
+              21.0317819
+            ],
+            [
+              105.8385655,
+              21.0316796
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-066",
+        "address": "48 Đường Hoàng Diệu, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 153.74,
+        "type": "land",
+        "price": 8455725103,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1040496854",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1040496854"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.842323,
+              21.0423256
+            ],
+            [
+              105.8423821,
+              21.0423136
+            ],
+            [
+              105.8424486,
+              21.0423001
+            ],
+            [
+              105.842416,
+              21.0421602
+            ],
+            [
+              105.8423615,
+              21.0421713
+            ],
+            [
+              105.8423778,
+              21.0422413
+            ],
+            [
+              105.8423648,
+              21.0422439
+            ],
+            [
+              105.8423528,
+              21.0422464
+            ],
+            [
+              105.8423385,
+              21.042185
+            ],
+            [
+              105.8422925,
+              21.0421944
+            ],
+            [
+              105.842323,
+              21.0423256
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-067",
+        "address": "84 Phố Cửa Bắc, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 185.79,
+        "type": "land",
+        "price": 11147215593,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1232317518",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1232317518"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8429784,
+              21.04009
+            ],
+            [
+              105.8430419,
+              21.040078
+            ],
+            [
+              105.8430448,
+              21.0400916
+            ],
+            [
+              105.8430736,
+              21.0402239
+            ],
+            [
+              105.8431023,
+              21.0403559
+            ],
+            [
+              105.8430388,
+              21.0403672
+            ],
+            [
+              105.8429784,
+              21.04009
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-068",
+        "address": "45 Phố Phan Đình Phùng, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 210.86,
+        "type": "land",
+        "price": 13705996331,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1253172935",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1253172935"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8482017,
+              21.0418391
+            ],
+            [
+              105.8482229,
+              21.0418093
+            ],
+            [
+              105.8480268,
+              21.0417233
+            ],
+            [
+              105.8480119,
+              21.0417591
+            ],
+            [
+              105.8482017,
+              21.0418391
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-069",
+        "address": "15 Phố Hồng Phúc, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 90.07,
+        "type": "land",
+        "price": 6305122209,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1497520122",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1497520122"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8409964,
+              21.0304169
+            ],
+            [
+              105.8409073,
+              21.0305052
+            ],
+            [
+              105.8408171,
+              21.0304259
+            ],
+            [
+              105.8409062,
+              21.0303376
+            ],
+            [
+              105.8409964,
+              21.0304169
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-070",
+        "address": "25 Đường Điện Biên Phủ, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 172.98,
+        "type": "land",
+        "price": 6919344743,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1166026493",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1166026493"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8374405,
+              21.0402694
+            ],
+            [
+              105.8374305,
+              21.0402068
+            ],
+            [
+              105.8374598,
+              21.0402027
+            ],
+            [
+              105.8374563,
+              21.0401809
+            ],
+            [
+              105.8375527,
+              21.0401674
+            ],
+            [
+              105.837556,
+              21.040188
+            ],
+            [
+              105.8375791,
+              21.0401847
+            ],
+            [
+              105.8375897,
+              21.0402503
+            ],
+            [
+              105.8375609,
+              21.0402543
+            ],
+            [
+              105.8375714,
+              21.0403196
+            ],
+            [
+              105.8375233,
+              21.0403264
+            ],
+            [
+              105.8375125,
+              21.0402593
+            ],
+            [
+              105.8374405,
+              21.0402694
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-071",
+        "address": "6 Phố Nguyễn Cảnh Chân, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 173.25,
+        "type": "land",
+        "price": 7796048524,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/697161724",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/697161724"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8362718,
+              21.0306253
+            ],
+            [
+              105.8362362,
+              21.0305064
+            ],
+            [
+              105.8363703,
+              21.0304714
+            ],
+            [
+              105.8364059,
+              21.0305903
+            ],
+            [
+              105.8362718,
+              21.0306253
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-072",
+        "address": "68 Phố Nguyễn Thái Học, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 197.85,
+        "type": "land",
+        "price": 9892260520,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/700145147",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/700145147"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8327346,
+              21.0319028
+            ],
+            [
+              105.8328471,
+              21.0318628
+            ],
+            [
+              105.8328275,
+              21.0318147
+            ],
+            [
+              105.832715,
+              21.0318547
+            ],
+            [
+              105.8327346,
+              21.0319028
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-073",
+        "address": "14 Phố Lê Trực, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 71.3,
+        "type": "land",
+        "price": 3921524157,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1305938138",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1305938138"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8383295,
+              21.0417537
+            ],
+            [
+              105.8382855,
+              21.0417613
+            ],
+            [
+              105.8382797,
+              21.0417324
+            ],
+            [
+              105.8382304,
+              21.0417409
+            ],
+            [
+              105.8382107,
+              21.0416416
+            ],
+            [
+              105.838343,
+              21.0416187
+            ],
+            [
+              105.8383629,
+              21.0417193
+            ],
+            [
+              105.8383241,
+              21.041726
+            ],
+            [
+              105.8383295,
+              21.0417537
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-074",
+        "address": "74 Phố Phan Đình Phùng, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 172.14,
+        "type": "land",
+        "price": 10328255158,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1166026694",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1166026694"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8326129,
+              21.034179
+            ],
+            [
+              105.8325597,
+              21.0341827
+            ],
+            [
+              105.8325658,
+              21.034259
+            ],
+            [
+              105.8326194,
+              21.0342541
+            ],
+            [
+              105.8326129,
+              21.034179
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-075",
+        "address": "73 Phố Lê Hồng Phong, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 46.83,
+        "type": "land",
+        "price": 3044233999,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1301587186",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1301587186"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8378232,
+              21.0307142
+            ],
+            [
+              105.8379166,
+              21.0307014
+            ],
+            [
+              105.837897,
+              21.0305762
+            ],
+            [
+              105.8378036,
+              21.0305889
+            ],
+            [
+              105.8378232,
+              21.0307142
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-076",
+        "address": "34B Phố Cao Bá Quát, Ba Đình, Hà Nội",
+        "district": "Ba Đình",
+        "area": 137.51,
+        "type": "land",
+        "price": 9625855585,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1040487984",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1040487984"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8303539,
+              21.0159027
+            ],
+            [
+              105.830323,
+              21.0158777
+            ],
+            [
+              105.8303123,
+              21.015869
+            ],
+            [
+              105.8303052,
+              21.0158767
+            ],
+            [
+              105.8302281,
+              21.0159596
+            ],
+            [
+              105.8302084,
+              21.0159808
+            ],
+            [
+              105.83025,
+              21.0160145
+            ],
+            [
+              105.8303539,
+              21.0159027
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-077",
+        "address": "15 Ngách 98 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 93.8,
+        "type": "land",
+        "price": 3751928510,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1216505796",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1216505796"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8329746,
+              21.0151537
+            ],
+            [
+              105.8329491,
+              21.0151792
+            ],
+            [
+              105.8328457,
+              21.0150878
+            ],
+            [
+              105.8328709,
+              21.015063
+            ],
+            [
+              105.8329746,
+              21.0151537
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-078",
+        "address": "179 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 56.54,
+        "type": "land",
+        "price": 2544411285,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1209043977",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1209043977"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8334807,
+              21.0137716
+            ],
+            [
+              105.8334538,
+              21.0137491
+            ],
+            [
+              105.8332934,
+              21.0139174
+            ],
+            [
+              105.8333203,
+              21.0139397
+            ],
+            [
+              105.8334807,
+              21.0137716
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-079",
+        "address": "32 Phố Nam Đồng, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 93.43,
+        "type": "land",
+        "price": 4671746214,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1219936088",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219936088"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8364431,
+              21.0284355
+            ],
+            [
+              105.836429,
+              21.0283989
+            ],
+            [
+              105.8365877,
+              21.0283457
+            ],
+            [
+              105.8366018,
+              21.0283823
+            ],
+            [
+              105.8364431,
+              21.0284355
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-080",
+        "address": "33B Phố Văn Miếu, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 75.48,
+        "type": "land",
+        "price": 4151578693,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/944796969",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/944796969"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.831527,
+              21.0133615
+            ],
+            [
+              105.8315581,
+              21.0133228
+            ],
+            [
+              105.8317517,
+              21.0134727
+            ],
+            [
+              105.8317241,
+              21.0135079
+            ],
+            [
+              105.831527,
+              21.0133615
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-081",
+        "address": "166 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 133.13,
+        "type": "land",
+        "price": 7987942804,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1210228266",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1210228266"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8329326,
+              21.0160829
+            ],
+            [
+              105.8329754,
+              21.0160397
+            ],
+            [
+              105.8328259,
+              21.015911
+            ],
+            [
+              105.8327832,
+              21.0159543
+            ],
+            [
+              105.8329326,
+              21.0160829
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-082",
+        "address": "436 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 137.7,
+        "type": "land",
+        "price": 8950562089,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1219438138",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219438138"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8312914,
+              21.0154922
+            ],
+            [
+              105.8312398,
+              21.0154249
+            ],
+            [
+              105.8312744,
+              21.0153976
+            ],
+            [
+              105.8313242,
+              21.0154654
+            ],
+            [
+              105.8312914,
+              21.0154922
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-083",
+        "address": "2 Ngách 108 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 41.99,
+        "type": "land",
+        "price": 2939120139,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1216770926",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1216770926"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8317904,
+              21.0169582
+            ],
+            [
+              105.8318177,
+              21.0169342
+            ],
+            [
+              105.8318699,
+              21.0168863
+            ],
+            [
+              105.8317888,
+              21.0168081
+            ],
+            [
+              105.8317253,
+              21.0168618
+            ],
+            [
+              105.8317536,
+              21.0168894
+            ],
+            [
+              105.8317359,
+              21.0169054
+            ],
+            [
+              105.8317904,
+              21.0169582
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-084",
+        "address": "478 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 130.04,
+        "type": "land",
+        "price": 5201452048,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1219036276",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219036276"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8320621,
+              21.0153088
+            ],
+            [
+              105.8320289,
+              21.0152781
+            ],
+            [
+              105.8321121,
+              21.0151997
+            ],
+            [
+              105.8321453,
+              21.0152304
+            ],
+            [
+              105.8320621,
+              21.0153088
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-085",
+        "address": "10 Ngách 129 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 59.36,
+        "type": "land",
+        "price": 2671162406,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1217251801",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1217251801"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8337131,
+              21.0152607
+            ],
+            [
+              105.833765,
+              21.0152091
+            ],
+            [
+              105.8336356,
+              21.0150936
+            ],
+            [
+              105.8335832,
+              21.0151447
+            ],
+            [
+              105.8336402,
+              21.0151956
+            ],
+            [
+              105.8337131,
+              21.0152607
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-086",
+        "address": "392 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 146.11,
+        "type": "land",
+        "price": 7305401596,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1219690217",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219690217"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8367393,
+              21.0291934
+            ],
+            [
+              105.8368724,
+              21.0291519
+            ],
+            [
+              105.8368595,
+              21.0291136
+            ],
+            [
+              105.8367254,
+              21.0291567
+            ],
+            [
+              105.8367393,
+              21.0291934
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-087",
+        "address": "23B Phố Văn Miếu, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 64.18,
+        "type": "land",
+        "price": 3530127510,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/944796961",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/944796961"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8309682,
+              21.0160413
+            ],
+            [
+              105.8309975,
+              21.0160114
+            ],
+            [
+              105.8308896,
+              21.0159198
+            ],
+            [
+              105.8308604,
+              21.0159498
+            ],
+            [
+              105.8309682,
+              21.0160413
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-088",
+        "address": "101B Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 68,
+        "type": "land",
+        "price": 4080057621,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1219726043",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219726043"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8332217,
+              21.0093152
+            ],
+            [
+              105.833236,
+              21.0093001
+            ],
+            [
+              105.8333255,
+              21.0092076
+            ],
+            [
+              105.8333413,
+              21.0091909
+            ],
+            [
+              105.8334146,
+              21.0092523
+            ],
+            [
+              105.833295,
+              21.0093766
+            ],
+            [
+              105.8332217,
+              21.0093152
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-089",
+        "address": "28 Ngõ 4 Đặng Văn Ngữ, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 189.38,
+        "type": "land",
+        "price": 12309415505,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/858242832",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/858242832"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.83374,
+              21.0143255
+            ],
+            [
+              105.833832,
+              21.0142302
+            ],
+            [
+              105.8338312,
+              21.0141395
+            ],
+            [
+              105.8337067,
+              21.0142659
+            ],
+            [
+              105.8336902,
+              21.0142838
+            ],
+            [
+              105.83374,
+              21.0143255
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-090",
+        "address": "163 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 124.48,
+        "type": "land",
+        "price": 8713582141,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1209044005",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1209044005"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8315823,
+              21.0149404
+            ],
+            [
+              105.8316086,
+              21.0149654
+            ],
+            [
+              105.8317431,
+              21.0148423
+            ],
+            [
+              105.8317167,
+              21.0148173
+            ],
+            [
+              105.8315823,
+              21.0149404
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-091",
+        "address": "139 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 76.02,
+        "type": "land",
+        "price": 3040957030,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1217136761",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1217136761"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8332041,
+              21.0155236
+            ],
+            [
+              105.8332263,
+              21.0155013
+            ],
+            [
+              105.8333641,
+              21.0156182
+            ],
+            [
+              105.8333426,
+              21.0156403
+            ],
+            [
+              105.8332041,
+              21.0155236
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-092",
+        "address": "414 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 64.68,
+        "type": "land",
+        "price": 2910396724,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1219438154",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219438154"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8312516,
+              21.014591
+            ],
+            [
+              105.8312249,
+              21.014618
+            ],
+            [
+              105.8311134,
+              21.0145213
+            ],
+            [
+              105.8311416,
+              21.0144945
+            ],
+            [
+              105.8312516,
+              21.014591
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-093",
+        "address": "152 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 64.81,
+        "type": "land",
+        "price": 3240607265,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1216804036",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1216804036"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8314752,
+              21.0165238
+            ],
+            [
+              105.8314403,
+              21.0165548
+            ],
+            [
+              105.8313858,
+              21.0165099
+            ],
+            [
+              105.8314246,
+              21.0164742
+            ],
+            [
+              105.8314752,
+              21.0165238
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-094",
+        "address": "239 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 40.21,
+        "type": "land",
+        "price": 2211700663,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1217566795",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1217566795"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8326159,
+              21.0155164
+            ],
+            [
+              105.8325886,
+              21.015542
+            ],
+            [
+              105.8324753,
+              21.0154375
+            ],
+            [
+              105.8325021,
+              21.0154122
+            ],
+            [
+              105.8326159,
+              21.0155164
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-095",
+        "address": "203 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 65.75,
+        "type": "land",
+        "price": 3945107862,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1209043989",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1209043989"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.832025,
+              21.0131279
+            ],
+            [
+              105.8320521,
+              21.0131006
+            ],
+            [
+              105.8319173,
+              21.0129776
+            ],
+            [
+              105.8318884,
+              21.0130035
+            ],
+            [
+              105.832025,
+              21.0131279
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-096",
+        "address": "186 Ngõ Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 81.41,
+        "type": "land",
+        "price": 5291973373,
+        "owner_index": 1,
+        "source": "https://www.openstreetmap.org/way/1210228277",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1210228277"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8321034,
+              21.0166251
+            ],
+            [
+              105.8321569,
+              21.0165773
+            ],
+            [
+              105.8323233,
+              21.0167117
+            ],
+            [
+              105.8322661,
+              21.0167658
+            ],
+            [
+              105.8321034,
+              21.0166251
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-097",
+        "address": "468 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 184.13,
+        "type": "land",
+        "price": 12888997129,
+        "owner_index": 2,
+        "source": "https://www.openstreetmap.org/way/1219036301",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219036301"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8317851,
+              21.015698
+            ],
+            [
+              105.8318189,
+              21.0156689
+            ],
+            [
+              105.8317868,
+              21.015637
+            ],
+            [
+              105.831763,
+              21.0156135
+            ],
+            [
+              105.8317324,
+              21.0155829
+            ],
+            [
+              105.8316988,
+              21.0156129
+            ],
+            [
+              105.8317851,
+              21.015698
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-098",
+        "address": "6 Hẻm 10 Ngách 111 Xã Đàn 2, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 62.51,
+        "type": "land",
+        "price": 2500428766,
+        "owner_index": 3,
+        "source": "https://www.openstreetmap.org/way/1216770930",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1216770930"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8325437,
+              21.0163314
+            ],
+            [
+              105.8325596,
+              21.0163159
+            ],
+            [
+              105.8324837,
+              21.0162475
+            ],
+            [
+              105.8325207,
+              21.0162116
+            ],
+            [
+              105.8326005,
+              21.0162839
+            ],
+            [
+              105.8326833,
+              21.0163566
+            ],
+            [
+              105.8326304,
+              21.0164093
+            ],
+            [
+              105.8325437,
+              21.0163314
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-099",
+        "address": "452 Phố Xã Đàn, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 159.09,
+        "type": "land",
+        "price": 7159090517,
+        "owner_index": 4,
+        "source": "https://www.openstreetmap.org/way/1219334460",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1219334460"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8316635,
+              21.0172361
+            ],
+            [
+              105.8316215,
+              21.0172741
+            ],
+            [
+              105.8316726,
+              21.0173232
+            ],
+            [
+              105.8317145,
+              21.0172852
+            ],
+            [
+              105.8316635,
+              21.0172361
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "code": "LAND-DEMO-100",
+        "address": "141 Đường Đê La Thành, Đống Đa, Hà Nội",
+        "district": "Đống Đa",
+        "area": 46.04,
+        "type": "land",
+        "price": 2301792561,
+        "owner_index": 5,
+        "source": "https://www.openstreetmap.org/way/1218064002",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1218064002"
+      }
+    }
+  ]
+}
