@@ -269,3 +269,9 @@ Nếu một test bị chặn do database, lớp GIS, Hardhat node hoặc quyền
 | Archive hỏng/sai chain | Pass | Sửa timestamp block 1 trong archive tạm: restore từ chối checksum. Đổi chain ID và checksum manifest: restore từ chối chain mismatch. Cả hai lần node kiểm tra vẫn ở block 0. |
 | Contract tests | Pass | `npm test`: 8/8 đạt. |
 | Phạm vi môi trường | Pass | Không sửa `.env`, không chạy migration hoặc thay đổi database; node chính `localhost:8545` không dùng cho replay test. |
+# Kiểm tra bộ hồ sơ đất minh họa
+
+- Chạy `npm run seed:land-demo` trong `backend` sau migration với `LAND_DEMO_PASSWORD` đã đặt.
+- Kiểm tra 5 tài khoản `datdemo01` đến `datdemo05`, mỗi tài khoản có 20 hồ sơ.
+- Chạy lại seed và kiểm tra số hồ sơ không tăng, mật khẩu hiện có được giữ.
+- Mở biểu mẫu, vẽ ranh giới, kéo đỉnh, hoàn tác và vẽ lại. Kiểm tra diện tích cập nhật và cảnh báo khi chồng lấn.

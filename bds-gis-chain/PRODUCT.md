@@ -59,3 +59,8 @@ Property records are shown with their mapped location and can be checked against
 ## Accessibility & Inclusion
 
 - Search, filters, map selection, and account actions must remain keyboard-operable and have accessible labels.
+# Cập nhật biểu mẫu và dữ liệu đất minh họa
+
+Người đăng có thể vẽ ranh giới trên bản đồ, kéo chỉnh đỉnh, hoàn tác và vẽ lại. Hệ thống tính diện tích và kiểm tra chồng lấn bằng PostGIS. Kết quả kiểm tra vùng nước phụ thuộc vào lớp tham chiếu đã nạp.
+
+Đội phát triển có thể nạp 100 hồ sơ minh họa cho 5 tài khoản bằng `npm run seed:land-demo` trong `backend`. Hướng dẫn và nguồn dữ liệu nằm trong `data/README.md`.

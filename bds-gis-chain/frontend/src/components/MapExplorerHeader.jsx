@@ -106,7 +106,7 @@ export default function MapExplorerHeader({
 
   return <header className="map-explorer-toolbar">
     <div className="map-toolbar-part map-toolbar-brand-part">
-      <a className="map-explorer-brand" href="/" aria-label="GIS Chain - Bản đồ"><span className="map-brand-mark">GIS</span><strong>GIS·CHAIN</strong></a>
+      <a className="map-explorer-brand" href="/" aria-label="GIS Chain - Bản đồ"><span className="map-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="m5 21 11 6 11-6M5 17l11 6 11-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" opacity=".65"/><path d="M22 11c0 4.4-6 9-6 9s-6-4.6-6-9a6 6 0 1 1 12 0Z" stroke="currentColor" strokeWidth="1.8"/><circle cx="16" cy="11" r="2" fill="currentColor"/></svg></span><strong>GIS·CHAIN</strong></a>
     </div>
 
     <div className="map-toolbar-part map-toolbar-search-part" ref={searchBoxRef}>

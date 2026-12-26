@@ -175,6 +175,22 @@ Lệnh có thể chạy lại để cập nhật lớp mà không tạo lớp tr
 
 Áp dụng `db/01_schema.sql` sau khi cập nhật. Với database đã có dữ liệu, script dùng `CREATE TABLE IF NOT EXISTS` để bổ sung bảng lớp tham chiếu và giữ nguyên các bảng hiện tại.
 
+### Hồ sơ đất minh họa và vẽ ranh giới
+
+Trong biểu mẫu đăng hoặc sửa hồ sơ, chọn vị trí trên bản đồ rồi vẽ các đỉnh ranh giới. Có thể kéo đỉnh để chỉnh, hoàn tác hoặc vẽ lại. Diện tích được tính từ polygon và PostGIS kiểm tra hình học, chồng lấn và các lớp tham chiếu đã nạp. Khi thiếu lớp vùng nước, kết quả kiểm tra vùng nước chưa xác định.
+
+Để nạp 100 hồ sơ minh họa trên máy phát triển, chạy migration trong `backend`, đặt `LAND_DEMO_PASSWORD` rồi chạy seed.
+
+```powershell
+cd backend
+npm run migrate
+$env:LAND_DEMO_PASSWORD = Read-Host 'Nhập mật khẩu mẫu (ít nhất 12 ký tự)'
+npm run seed:land-demo
+Remove-Item Env:LAND_DEMO_PASSWORD
+```
+
+Seed tạo 5 tài khoản `datdemo01` đến `datdemo05`, mỗi tài khoản có 20 hồ sơ. Lệnh dừng nếu dữ liệu trùng một phần hoặc chủ quản đã thay đổi. Dữ liệu dựa trên dấu chân công trình OpenStreetMap và chưa được ghi lên blockchain. Nguồn và giới hạn dữ liệu nằm trong [data/README.md](data/README.md).
+
 ## Blockchain local
 
 Mã contract nằm trong `contracts/contracts/PropertyRegistry.sol`. Chạy ở hai PowerShell riêng:
