@@ -128,9 +128,10 @@ router.get('/transfers/pending', async (req, res, next) => {
 
 router.get('/blockchain-operations/pending', async (req,res,next)=>{
   try{
-    const {rows}=await pool.query(`SELECT btrim(operation_id) AS "operationId",transfer_id AS "transferId",tx_hash AS "txHash",operation_type AS action,status
-      FROM blockchain_operations WHERE actor_user_id=$1 AND transfer_id IS NOT NULL AND tx_hash IS NOT NULL
-        AND status IN ('submitted','sync_required') ORDER BY created_at`,[req.user.sub]);
+    const {rows}=await pool.query(`SELECT btrim(o.operation_id) AS "operationId",o.transfer_id AS "transferId",o.tx_hash AS "txHash",o.operation_type AS action,o.status
+      FROM blockchain_operations o LEFT JOIN property_transfers t ON t.id=o.transfer_id
+      WHERE (o.actor_user_id=$1 OR (o.operation_type='propose' AND t.buyer_user_id=$1)) AND o.transfer_id IS NOT NULL AND o.tx_hash IS NOT NULL
+        AND o.status IN ('submitted','sync_required') ORDER BY o.created_at`,[req.user.sub]);
     res.json({ok:true,data:rows});
   }catch(error){next(error);}
 });
@@ -241,7 +242,8 @@ router.post('/transfers/:id/sync', async (req,res,next)=>{
       LEFT JOIN users seller ON seller.id=t.seller_user_id LEFT JOIN users buyer ON buyer.id=t.buyer_user_id LEFT JOIN users actor_user ON actor_user.id=o.actor_user_id
       LEFT JOIN verified_user_wallets seller_wallet ON seller_wallet.user_id=seller.id LEFT JOIN verified_user_wallets buyer_wallet ON buyer_wallet.user_id=buyer.id
       LEFT JOIN verified_user_wallets actor_wallet ON actor_wallet.user_id=actor_user.id
-      WHERE o.operation_id=$1 AND o.transfer_id=$2 AND o.actor_user_id=$3 AND p.deleted_at IS NULL`,[operationId,id,req.user.sub]);
+      WHERE o.operation_id=$1 AND o.transfer_id=$2 AND p.deleted_at IS NULL
+        AND (o.actor_user_id=$3 OR (o.operation_type='propose' AND t.buyer_user_id=$3))`,[operationId,id,req.user.sub]);
     operation=result.rows[0];
     if(!operation)return res.status(404).json({ok:false,error:{code:'OPERATION_NOT_FOUND',message:'Không tìm thấy thao tác blockchain.'}});
     transfer=operation;

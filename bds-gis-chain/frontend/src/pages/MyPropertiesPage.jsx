@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { getAuthToken } from '../lib/authSession.js';
+import { syncPendingBlockchainOperations } from '../lib/blockchainWallet.js';
 
 const typeLabels = { house: 'Nhà ở', apartment: 'Căn hộ', land: 'Đất nền', commercial: 'Thương mại' };
 const typeIcons = { house: '⌂', apartment: '▦', land: '◇', commercial: '⌂' };
@@ -470,6 +471,8 @@ export default function MyPropertiesPage() {
     setLoading(true);
     setError('');
     (async () => {
+      await syncPendingBlockchainOperations(token);
+      if (controller.signal.aborted) return;
       const params = new URLSearchParams({ mine: '1', page: String(page), limit: '20' });
       if (debouncedQuery) params.set('q', debouncedQuery);
       if (typeFilter !== 'all') params.set('type', typeFilter);
