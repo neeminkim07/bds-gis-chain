@@ -112,6 +112,10 @@ Example new inquiry response: `{ "ok": true, "data": { "sent": true, "alreadySen
 
 ## Reference layers and boundary validation
 
+The property editor uses `POST /gis/validate-boundary` to check a proposed boundary. Property creation and updates also validate the supplied boundary. Validation excludes the edited property from overlap checks. The response reports individual checks, including unknown results when reference data is missing.
+
+For development, `npm run seed:land-demo` in `backend` loads the illustrative dataset described in `data/README.md`. It requires `LAND_DEMO_PASSWORD` for initial account creation.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/gis/layers` | List configured reference layers and feature counts |

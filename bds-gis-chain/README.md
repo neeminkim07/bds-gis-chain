@@ -163,9 +163,33 @@ Lỗi API dùng dạng `{ "ok": false, "error": { "code": "...", "message": "...
 
 Admin có thể mở **Lớp dữ liệu GIS** để nhập GeoJSON cho vùng nước, khu vực hạn chế, đường và khu vực nghiên cứu. Mỗi lớp yêu cầu khai báo nguồn và có thể được gắn nhãn mô phỏng. Các lớp được lưu trong PostGIS và bật/tắt trên bản đồ. Khi tạo/sửa lô, hệ thống kiểm tra geometry, chồng lấn và giao cắt với các lớp đã nạp. Nếu chưa nạp lớp sông/nước, kết quả ghi rõ chưa thể kiểm tra; ảnh nền bản đồ không được xem là dữ liệu địa chính.
 
-Ranh giới hành chính Hà Nội sau sắp xếp năm 2025 nằm tại `data/hanoi_wards_2025.geojson` (126 xã/phường). Khi DB kết nối và có Admin, nhập tệp ở trang **Lớp dữ liệu GIS** với loại `study_area`, tên lớp `Hà Nội — xã/phường 2025`, nguồn `tinhthanhpho.com; wards-01; CC BY 4.0; phiên bản 2026.10.8`. Chi tiết nguồn, giấy phép và giới hạn dữ liệu xem tại [`data/README.md`](data/README.md). Lớp này dùng để thống kê hồ sơ theo xã/phường, không thể hiện thửa đất.
+### Ranh giới Hà Nội 2025
+
+Tệp `data/hanoi_wards_2025.geojson` chứa ranh giới 126 xã/phường. Để nạp lớp `study_area` vào database trên máy mới:
+
+1. Cấu hình `backend/.env` để `DATABASE_URL` trỏ tới database đã khởi tạo schema và PostGIS.
+2. Mở terminal trong `backend` và chạy `npm run migrate` nếu database chưa được khởi tạo.
+3. Chạy `npm run import:hanoi-wards` để nạp dữ liệu.
+
+Lệnh có thể chạy lại để cập nhật lớp mà không tạo lớp trùng. Chi tiết nguồn, giấy phép và giới hạn dữ liệu xem tại [`data/README.md`](data/README.md). Lớp này dùng để thống kê hồ sơ theo xã/phường, không thể hiện thửa đất.
 
 Áp dụng `db/01_schema.sql` sau khi cập nhật. Với database đã có dữ liệu, script dùng `CREATE TABLE IF NOT EXISTS` để bổ sung bảng lớp tham chiếu và giữ nguyên các bảng hiện tại.
+
+### Hồ sơ đất minh họa và vẽ ranh giới
+
+Trong biểu mẫu đăng hoặc sửa hồ sơ, chọn vị trí trên bản đồ rồi vẽ các đỉnh ranh giới. Có thể kéo đỉnh để chỉnh, hoàn tác hoặc vẽ lại. Diện tích được tính từ polygon và PostGIS kiểm tra hình học, chồng lấn và các lớp tham chiếu đã nạp. Khi thiếu lớp vùng nước, kết quả kiểm tra vùng nước chưa xác định.
+
+Để nạp 100 hồ sơ minh họa trên máy phát triển, chạy migration trong `backend`, đặt `LAND_DEMO_PASSWORD` rồi chạy seed.
+
+```powershell
+cd backend
+npm run migrate
+$env:LAND_DEMO_PASSWORD = Read-Host 'Nhập mật khẩu mẫu (ít nhất 12 ký tự)'
+npm run seed:land-demo
+Remove-Item Env:LAND_DEMO_PASSWORD
+```
+
+Seed tạo 5 tài khoản `datdemo01` đến `datdemo05`, mỗi tài khoản có 20 hồ sơ. Lệnh dừng nếu dữ liệu trùng một phần hoặc chủ quản đã thay đổi. Dữ liệu dựa trên dấu chân công trình OpenStreetMap và chưa được ghi lên blockchain. Nguồn và giới hạn dữ liệu nằm trong [data/README.md](data/README.md).
 
 ## Blockchain local
 

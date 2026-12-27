@@ -141,7 +141,7 @@ async function inspectBoundary(db, input, excludeId = null) {
         EXISTS(SELECT 1 FROM reference WHERE layer_type='road') AS has_roads,
         (SELECT ST_CoveredBy(x.geom,(SELECT ST_UnaryUnion(ST_Collect(r.geom)) FROM reference r WHERE r.layer_type='study_area')) FROM normalized x) AS inside_study_area,
         (SELECT ST_DWithin(x.geom::geography,r.geom::geography,50) FROM normalized x,reference r WHERE r.layer_type='road' ORDER BY x.geom <-> r.geom LIMIT 1) AS near_road
-      FROM normalized c
+      FROM candidate c
     )
     SELECT * FROM checks`, [JSON.stringify(input), excludeId]);
   const result = rows[0];

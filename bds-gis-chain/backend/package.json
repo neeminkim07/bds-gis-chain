@@ -11,8 +11,10 @@
     "predev": "node src/migrate.js",
     "migrate": "node src/migrate.js",
     "test": "node --test",
+    "seed:land-demo": "node scripts/seed-land-demo.js",
     "make-sample": "node scripts/make-sample-geojson.js",
     "import": "node scripts/import-geojson.js",
+    "import:hanoi-wards": "node scripts/import-hanoi-wards.js",
     "check": "node scripts/check-data.js",
     "blockchain:smoke": "node scripts/blockchain-smoke.js",
     "promote-first-admin": "node scripts/promote-first-admin.js"
