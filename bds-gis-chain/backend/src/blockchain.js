@@ -73,7 +73,7 @@ async function status() {
 }
 
 async function readHistory(code) {
-  const { reader } = getClient();
+  const { reader, provider } = getClient();
   if (!reader) return [];
   const count = Number(await reader.getHistoryCount(code));
   if (count > 500) throw new Error('Lịch sử vượt quá giới hạn truy vấn 500 phiên bản.');
