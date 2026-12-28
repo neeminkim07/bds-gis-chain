@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract } from 'ethers';
+import { BrowserProvider, Contract, isAddress } from 'ethers';
 
 const STORAGE_KEY = 'bdsPendingBlockchainOperations';
 
@@ -17,6 +17,8 @@ async function api(path, token, body) {
 }
 
 export async function submitBlockchainAction(actionData, token) {
+  if(!actionData?.transferId || !isAddress(actionData.contractAddress || ''))throw new Error('Thiếu mã đề nghị hoặc địa chỉ contract. Hãy tải lại và thử ký lại.');
+  if(actionData.action==='propose'&&!isAddress(actionData.buyerAddress || ''))throw new Error('Thiếu địa chỉ ví người mua. Hãy kiểm tra ví đã liên kết.');
   if(!window.ethereum)throw new Error('Cần MetaMask để ký giao dịch chuyển nhượng.');
   const provider=new BrowserProvider(window.ethereum);
   const network=await provider.getNetwork();

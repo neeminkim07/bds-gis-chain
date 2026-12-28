@@ -1479,38 +1479,46 @@
         "coordinates": [
           [
             [
-              105.8560837,
-              21.0292024
+              105.856549,
+              21.0285501
             ],
             [
-              105.856094,
-              21.0290725
+              105.8565688,
+              21.0284469
             ],
             [
-              105.8562006,
-              21.0290799
+              105.8566986,
+              21.0284687
             ],
             [
-              105.8561903,
-              21.0292098
+              105.8566746,
+              21.028593
             ],
             [
-              105.8560837,
-              21.0292024
+              105.8565748,
+              21.0285763
+            ],
+            [
+              105.8565788,
+              21.0285551
+            ],
+            [
+              105.856549,
+              21.0285501
             ]
           ]
         ]
       },
       "properties": {
         "code": "LAND-DEMO-032",
-        "address": "8 Phố Trần Nguyên Hãn, Hoàn Kiếm, Hà Nội",
+        "address": "3 Phố Ngô Quyền, Hoàn Kiếm, Hà Nội",
         "district": "Hoàn Kiếm",
-        "area": 160.25,
+        "area": 184.15,
         "type": "land",
         "price": 9614856331,
         "owner_index": 2,
-        "source": "https://www.openstreetmap.org/way/1087731724",
-        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/1087731724"
+        "source": "https://www.openstreetmap.org/way/700853387",
+        "description": "Hồ sơ minh họa. Vị trí và dấu chân công trình từ OpenStreetMap (© OpenStreetMap contributors, ODbL). Ranh giới là dấu chân công trình, không phải ranh địa chính. Giá và người sở hữu là dữ liệu giả lập. Nguồn https://www.openstreetmap.org/way/700853387"
       }
     },
     {
