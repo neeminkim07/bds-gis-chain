@@ -12,6 +12,7 @@ export default function ReceivedInquiriesPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
 
@@ -30,7 +31,7 @@ export default function ReceivedInquiriesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadItems(controller.signal).catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message || 'Không tải được yêu cầu mua.'); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    loadItems(controller.signal).catch((error) => { if (!controller.signal.aborted) setLoadError(error.message || 'Không tải được yêu cầu mua.'); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [token]);
 
@@ -44,7 +45,7 @@ export default function ReceivedInquiriesPage() {
         : await fetch(`/api/properties/${item.property_id}/transfers`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ buyer_user_id: item.interested_user_id }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body?.error?.message || body?.message || 'Không tạo được đề nghị chuyển hồ sơ.');
-      const signingData=resume?body.data:{...body.data.transfer,action:'propose',chainId:body.data.blockchain.chainId,contractAddress:body.data.blockchain.contractAddress,deploymentId:body.data.blockchain.deploymentId,abi:body.data.blockchain.abi};
+      const signingData=resume?body.data:{...body.data.transfer,transferId:body.data.transfer.id,buyerAddress:body.data.transfer.buyerWallet,action:'propose',chainId:body.data.blockchain.chainId,contractAddress:body.data.blockchain.contractAddress,deploymentId:body.data.blockchain.deploymentId,abi:body.data.blockchain.abi};
       const result=await submitBlockchainAction(signingData,token);
       setNotice(result.syncStatus==='synced'?'Đề nghị đã được ký, xác nhận trên Blockchain và đồng bộ.':'Giao dịch đã được xác nhận trên chain; đang chờ đồng bộ phiên bản hồ sơ.');
       await loadItems();
@@ -102,7 +103,7 @@ export default function ReceivedInquiriesPage() {
 
       {!token ? <section className="collection-state-card"><span className="collection-state-icon" aria-hidden="true">▤</span><h2>Đăng nhập để xem yêu cầu mua</h2><p>Các yêu cầu mua gửi đến hồ sơ bạn đăng sẽ hiển thị tại đây.</p><a href="/login">Đăng nhập <b>→</b></a></section>
         : loading ? <section className="collection-loading"><span className="listing-spinner" />Đang tải yêu cầu mua…</section>
-          : error ? <section className="collection-state-card is-error"><span className="collection-state-icon">!</span><h2>Chưa tải được yêu cầu</h2><p>{error}</p><button type="button" onClick={() => window.location.reload()}>Thử lại</button></section>
+            : loadError ? <section className="collection-state-card is-error"><span className="collection-state-icon">!</span><h2>Chưa tải được yêu cầu</h2><p>{loadError}</p><button type="button" onClick={() => window.location.reload()}>Thử lại</button></section>
             : items.length ? <section className="collection-results" aria-label="Yêu cầu mua đã nhận">
               <div className="collection-results-head"><div><strong>{items.length}</strong> yêu cầu đã nhận</div><span>Sắp xếp theo thời gian gửi</span></div>
               <div className="collection-list">{items.map((item) => <article className="collection-card inquiry-request-card" key={item.id}>
